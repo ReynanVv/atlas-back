@@ -1,0 +1,95 @@
+name: Codex Post-Deploy Review
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-review:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Check Ops configuration
+        id: config
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: |
+          if [ -n "$OPENAI_API_KEY" ] && [ -n "$RENDER_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Codex Ops skipped. Configure OPENAI_API_KEY and read-only RENDER_API_KEY repository secrets." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Collect Render deployment evidence
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          SERVICE_ID: "srv-dbfnicnf3r2c73a5l5m0"
+          OWNER_ID: "tea-db2h6frbc2fs738krerg"
+        run: |
+          set -euo pipefail
+          mkdir -p .codex-runtime
+          printf '%s\n' "$EXPECTED_SHA" > .codex-runtime/expected-sha.txt
+
+          found=false
+          for attempt in $(seq 1 30); do
+            curl -fsS               -H "Authorization: Bearer $RENDER_API_KEY"               -H "Accept: application/json"               "https://api.render.com/v1/services/$SERVICE_ID/deploys?limit=20"               > .codex-runtime/render-deploys.json
+
+            jq -c --arg sha "$EXPECTED_SHA" '
+              map(.deploy // .)
+              | map(select((.commit.id // .commit.sha // "") == $sha))
+              | first // empty
+            ' .codex-runtime/render-deploys.json > .codex-runtime/expected-deploy.json
+
+            if [ -s .codex-runtime/expected-deploy.json ]; then
+              status=$(jq -r '.status // "unknown"' .codex-runtime/expected-deploy.json)
+              echo "Render status for $EXPECTED_SHA: $status" >> "$GITHUB_STEP_SUMMARY"
+              found=true
+              case "$status" in
+                live|failed|canceled|deactivated) break ;;
+              esac
+            fi
+            sleep 10
+          done
+
+          if [ "$found" != "true" ]; then
+            echo '{"status":"not_found"}' > .codex-runtime/expected-deploy.json
+            echo "No Render deploy for the expected commit was found in the polling window." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          curl -fsS -G             -H "Authorization: Bearer $RENDER_API_KEY"             -H "Accept: application/json"             --data-urlencode "ownerId=$OWNER_ID"             --data-urlencode "resource=$SERVICE_ID"             --data-urlencode "direction=backward"             --data-urlencode "limit=100"             "https://api.render.com/v1/logs"             > .codex-runtime/render-logs.json
+
+
+      - name: Run Codex production review
+        id: codex
+        if: steps.config.outputs.enabled == 'true'
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ":read-only"
+          safety-strategy: drop-sudo
+          prompt-file: .github/codex/post-deploy.md
+          output-file: codex-post-deploy-output.md
+
+      - name: Publish production review
+        if: steps.config.outputs.enabled == 'true' && always() && steps.codex.outcome == 'success'
+        run: |
+          {
+            echo "## Codex Post-Deploy Review"
+            echo
+            cat codex-post-deploy-output.md
+          } >> "$GITHUB_STEP_SUMMARY"
