@@ -34,3 +34,12 @@
 - Toda API pública deve ter rate limiting proporcional; autenticação precisa de proteção contra força bruta.
 - Segredos de sessão não podem ter fallback conhecido em produção e nunca devem ser registrados em logs ou versionados.
 - Ao remover/alterar controles de segurança, preserve CORS restrito, headers de segurança, ownership/role checks e SQL parametrizado.
+
+
+## Codex e agentes
+
+- Use a skill `atlas-implementation` para mudanças de backend.
+- Use `atlas-security-review` para qualquer mudança em autenticação, autorização, rotas, uploads, banco, dependências ou configuração de produção.
+- Use `atlas-post-deploy` para validar o commit exato publicado no Render.
+- Codex pode preparar código, testes, revisão e PR, mas não deve fazer merge, alterar secrets, executar reset, rollback ou mutação destrutiva em produção sem aprovação humana explícita.
+- Revisões de segurança devem tratar rota pública nova, remoção de auth/role/ownership e operação destrutiva como risco alto até prova em contrário.

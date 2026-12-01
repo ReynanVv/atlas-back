@@ -1,0 +1,80 @@
+name: Codex Review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check Codex configuration
+        id: codex_config
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -n "$OPENAI_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "OPENAI_API_KEY is not configured; Codex review is skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build review prompt
+        if: steps.codex_config.outputs.enabled == 'true'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          cp .github/codex/review.md /tmp/codex-review-prompt.md
+          {
+            echo
+            echo "Pull request: #$PR_NUMBER"
+            echo "Base SHA: $BASE_SHA"
+            echo "Head SHA: $HEAD_SHA"
+            echo "Inspect: git diff $BASE_SHA...$HEAD_SHA"
+          } >> /tmp/codex-review-prompt.md
+
+      - name: Run Codex review
+        id: codex
+        if: steps.codex_config.outputs.enabled == 'true'
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ":read-only"
+          safety-strategy: drop-sudo
+          prompt-file: /tmp/codex-review-prompt.md
+          output-file: codex-review-output.md
+
+      - name: Publish or update Codex review comment
+        if: steps.codex_config.outputs.enabled == 'true' && always() && steps.codex.outcome == 'success'
+        uses: actions/github-script@v7
+        env:
+          REVIEW_FILE: codex-review-output.md
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- atlas-codex-review -->';
+            const report = fs.readFileSync(process.env.REVIEW_FILE, 'utf8');
+            const body = marker + '\n## Codex Review\n\n' + report;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
