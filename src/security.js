@@ -32,3 +32,11 @@ export function atlasAllowedOrigins(env = process.env) {
 
   return origins
 }
+
+export function resolveInviteBaseUrl(requestOrigin, allowedOrigins, env = process.env) {
+  const origin = String(requestOrigin || '').trim().replace(/\/+$/, '')
+  if (origin && allowedOrigins?.has(origin)) return origin
+  const configured = String(env.ATLAS_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '')
+  if (configured && allowedOrigins?.has(configured)) return configured
+  return 'https://atlas-front-kl8a.onrender.com'
+}

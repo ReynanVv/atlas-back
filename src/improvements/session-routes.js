@@ -72,12 +72,28 @@ export function registerSessionRoutes({ app, pool, atlasRequireAuth, atlasRole }
       const { rows: exercises } = await pool.query(
         `SELECT e.id, e.exercise_id AS "exerciseId", e.name, e.sets, e.reps,
                 e.suggested_weight::float8 AS "suggestedWeight",
+                (
+                  SELECT sl.weight::float8
+                  FROM atlas_set_logs sl
+                  JOIN atlas_workout_sessions ws2 ON ws2.id = sl.session_id
+                  JOIN atlas_workout_exercises e2 ON e2.id = sl.exercise_id
+                  WHERE ws2.student_id = $3
+                    AND sl.completed = TRUE
+                    AND sl.weight > 0
+                    AND (
+                      e2.id = e.id
+                      OR (e.exercise_id IS NOT NULL AND e2.exercise_id = e.exercise_id)
+                      OR LOWER(TRIM(e2.name)) = LOWER(TRIM(e.name))
+                    )
+                  ORDER BY COALESCE(ws2.completed_at, ws2.started_at) DESC, sl.set_number DESC
+                  LIMIT 1
+                ) AS "lastWeight",
                 e.rest_seconds AS "restSeconds", e.notes,
                 e.video_url AS "videoUrl", e.position
          FROM atlas_workout_exercises e
          WHERE e.workout_id = $1 AND e.prescription_id = $2
          ORDER BY e.position`,
-        [sessions[0].workoutId, sessions[0].prescriptionId]
+        [sessions[0].workoutId, sessions[0].prescriptionId, req.atlasUser.id]
       )
       const { rows: logs } = await pool.query(
         `SELECT id, exercise_id AS "exerciseId", set_number AS "setNumber",

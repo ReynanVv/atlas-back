@@ -5,6 +5,7 @@ import {
   isDemoEnabled,
   isProductionRuntime,
   requireSessionSecret,
+  resolveInviteBaseUrl,
 } from '../src/security.js'
 
 test('Render is treated as production even when NODE_ENV is absent', () => {
@@ -35,4 +36,26 @@ test('localhost CORS origins are excluded in production', () => {
 
   const development = atlasAllowedOrigins({ NODE_ENV: 'development' })
   assert.equal(development.has('http://localhost:5173'), true)
+})
+
+test('resolveInviteBaseUrl only accepts allowlisted origins and supports local dev', () => {
+  const devOrigins = atlasAllowedOrigins({ NODE_ENV: 'development' })
+  assert.equal(
+    resolveInviteBaseUrl('http://localhost:5173', devOrigins, { NODE_ENV: 'development' }),
+    'http://localhost:5173'
+  )
+  assert.equal(
+    resolveInviteBaseUrl('https://evil.example', devOrigins, { NODE_ENV: 'development' }),
+    'https://atlas-front-kl8a.onrender.com'
+  )
+
+  const prodOrigins = atlasAllowedOrigins({ NODE_ENV: 'production' })
+  assert.equal(
+    resolveInviteBaseUrl('http://localhost:5173', prodOrigins, { NODE_ENV: 'production' }),
+    'https://atlas-front-kl8a.onrender.com'
+  )
+  assert.equal(
+    resolveInviteBaseUrl('https://atlas-live-i72f.onrender.com', prodOrigins, { NODE_ENV: 'production' }),
+    'https://atlas-live-i72f.onrender.com'
+  )
 })

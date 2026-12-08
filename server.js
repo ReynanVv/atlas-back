@@ -7,7 +7,8 @@ import pg from 'pg';
 import { ensureAtlasExtraSchema, registerAtlasExtraRoutes } from './atlas-extra.js';
 import { ensureAtlasImprovementsSchema, registerAtlasImprovementRoutes } from './src/improvements/index.js';
 import { createTrainerStudentLink } from './src/improvements/link-notifications.js';
-import { atlasAllowedOrigins, isDemoEnabled, isProductionRuntime, requireSessionSecret } from './src/security.js';
+import { atlasAllowedOrigins, isDemoEnabled, isProductionRuntime, requireSessionSecret, resolveInviteBaseUrl } from './src/security.js';
+import { ensureGoogleAuthSchema, registerGoogleAuthRoutes } from './src/auth/google-routes.js';
 
 const { Pool } = pg;
 const scryptAsync = promisify(crypto.scrypt);
@@ -982,6 +983,15 @@ app.use('/atlas-demo', requireDemoEnabled);
 
 registerAtlasImprovementRoutes({ app, pool, atlasRequireAuth, atlasRole });
 registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRole });
+registerGoogleAuthRoutes({
+  app,
+  pool,
+  authLimit,
+  atlasCreateSession,
+  atlasInviteHash,
+  createTrainerStudentLink,
+  hashPassword,
+});
 
 app.get('/atlas-api/health', (_req, res) => {
   res.json({ ok: true, service: 'atlas-api' });
@@ -1263,7 +1273,8 @@ app.post('/atlas-api/invitations', atlasRequireAuth, atlasRole('trainer'), async
     [invitationId, req.atlasUser.id, tokenHash]
   );
 
-  const inviteUrl = `https://atlas-front-kl8a.onrender.com/?invite=${inviteToken}`;
+  const inviteBaseUrl = resolveInviteBaseUrl(req.headers.origin, ATLAS_FRONT_ORIGINS, process.env);
+  const inviteUrl = `${inviteBaseUrl}/?invite=${inviteToken}`;
   res.status(201).json({
     id: invitationId,
     status: 'Pending',
@@ -2046,6 +2057,7 @@ server.maxHeadersCount = 100;
     await ensureAtlasSchema();
     await ensureAtlasExtraSchema(pool);
     await ensureAtlasImprovementsSchema(pool);
+    await ensureGoogleAuthSchema(pool);
     console.log('Schemas ControlFinance/Atlas verificados.');
   } catch (error) {
     console.error('Falha ao verificar schemas:', error);

@@ -112,6 +112,38 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
     } catch (error) { next(error) }
   })
 
+  app.get('/atlas-api/trainers/linked', atlasRequireAuth, atlasRole('student'), async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT u.id, u.name, u.email, u.avatar_url AS "avatarUrl",
+                u.trainer_public AS "trainerPublic",
+                TRUE AS linked,
+                ts.linked_at AS "linkedAt",
+                (
+                  SELECT COUNT(*)::int
+                  FROM atlas_workouts w
+                  WHERE w.trainer_id = u.id AND w.student_id = $1
+                ) AS "workoutCount",
+                COALESCE((
+                  SELECT ROUND(AVG(rv.rating)::numeric, 2)::float8
+                  FROM atlas_trainer_reviews rv
+                  WHERE rv.trainer_id = u.id
+                ), 0) AS "ratingAverage",
+                (
+                  SELECT COUNT(*)::int
+                  FROM atlas_trainer_reviews rv
+                  WHERE rv.trainer_id = u.id
+                ) AS "ratingCount"
+         FROM atlas_trainer_students ts
+         JOIN atlas_users u ON u.id = ts.trainer_id
+         WHERE ts.student_id = $1
+         ORDER BY ts.linked_at DESC, u.name`,
+        [req.atlasUser.id]
+      )
+      res.json(rows)
+    } catch (error) { next(error) }
+  })
+
   app.post('/atlas-api/trainers/:id/link', atlasRequireAuth, atlasRole('student'), async (_req, res) => {
     res.status(410).json({
       error: 'O vínculo direto com perfil público foi desativado. Envie uma solicitação ao treinador.',

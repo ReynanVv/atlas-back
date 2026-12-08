@@ -82,12 +82,22 @@ export function registerReviewRoutes({ app, pool, atlasRequireAuth, atlasRole })
       const { rows: trainerRows } = await pool.query(
         `SELECT u.id, u.name, u.email, u.avatar_url AS "avatarUrl",
                 u.trainer_public AS "trainerPublic",
+                EXISTS (
+                  SELECT 1 FROM atlas_trainer_students ts
+                  WHERE ts.trainer_id = u.id AND ts.student_id = $2
+                ) AS linked,
                 COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0)::float8 AS "ratingAverage",
                 COUNT(r.id)::int AS "ratingCount"
          FROM atlas_users u
          LEFT JOIN atlas_trainer_reviews r ON r.trainer_id = u.id
          WHERE u.id = $1
-           AND u.trainer_public = TRUE
+           AND (
+             u.trainer_public = TRUE
+             OR EXISTS (
+               SELECT 1 FROM atlas_trainer_students ts
+               WHERE ts.trainer_id = u.id AND ts.student_id = $2
+             )
+           )
            AND (
              u.role = 'trainer'
              OR EXISTS (
@@ -96,10 +106,10 @@ export function registerReviewRoutes({ app, pool, atlasRequireAuth, atlasRole })
              )
            )
          GROUP BY u.id`,
-        [req.params.id]
+        [req.params.id, req.atlasUser.id]
       )
       const trainer = trainerRows[0]
-      if (!trainer) return res.status(404).json({ error: 'Treinador público não encontrado.' })
+      if (!trainer) return res.status(404).json({ error: 'Treinador não encontrado.' })
 
       const { rows: reviews } = await pool.query(
         `SELECT r.id, r.rating, r.comment, r.created_at AS "createdAt",
