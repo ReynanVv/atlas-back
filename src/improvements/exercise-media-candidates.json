@@ -1,0 +1,557 @@
+{
+  "schemaVersion": 1,
+  "imageSource": {
+    "repository": "https://github.com/MarvinNazari/exercise-images",
+    "revision": "2786aefa4b36a08faeca8114e0d1eb0af3ef6732",
+    "licenseUrl": "https://github.com/MarvinNazari/exercise-images/blob/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/LICENSE"
+  },
+  "note": "Candidatos para curadoria; não publicar sem verificar visualmente a execução, licença e reprodução incorporada. URLs de imagens apontam a revisão imutável; copiar os arquivos aprovados para armazenamento próprio antes de ativar. URLs ausentes permanecem nulas.",
+  "items": [
+    {
+      "slug": "supino-reto-barra",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "bench-press",
+        "sourceName": "Barbell Bench Press",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/bench-press/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/bench-press/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=EZMYCLKuGow",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "supino-inclinado-halteres",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "incline-dumbbell-press",
+        "sourceName": "Incline Dumbbell Press",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/incline-dumbbell-press/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/incline-dumbbell-press/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=WP1VLAt8hbM",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "crucifixo-halteres",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "dumbbell-fly",
+        "sourceName": "Dumbbell Fly",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-fly/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-fly/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=uDMmccuPVPQ",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "flexao-bracos",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "push-up",
+        "sourceName": "Push-Up",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/push-up/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/push-up/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=dHgoYiCraCw",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "puxada-frontal",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "lat-pulldown",
+        "sourceName": "Lat Pulldown",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/lat-pulldown/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/lat-pulldown/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=pIM_rHhluK8",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "remada-curvada-barra",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "bent-over-row",
+        "sourceName": "Bent-Over Row",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/bent-over-row/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/bent-over-row/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=TfxJMertfsw",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "remada-baixa",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "seated-cable-row",
+        "sourceName": "Seated Cable Row",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/seated-cable-row/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/seated-cable-row/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=HpWWreyaBN0",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "remada-unilateral",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "dumbbell-row",
+        "sourceName": "Dumbbell Row",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-row/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-row/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=m4h4jT9patY",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "barra-fixa",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "pull-up",
+        "sourceName": "Pull-Up",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/pull-up/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/pull-up/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=thg6cGXSlvY",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "agachamento-livre",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "squat",
+        "sourceName": "Barbell Back Squat",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/squat/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/squat/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=zgk71dUUt0Y",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "leg-press",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "leg-press",
+        "sourceName": "Leg Press",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-press/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-press/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=nY8UsiAqwds",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      },
+      "reviewNote": "Conferir equipamento, postura e variante específica antes de aprovar."
+    },
+    {
+      "slug": "cadeira-extensora",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "leg-extension",
+        "sourceName": "Leg Extension",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-extension/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-extension/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=eI3oHbIB5DM",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "afundo",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "dumbbell-lunge",
+        "sourceName": "Dumbbell Lunge",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-lunge/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-lunge/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=maQ8rV3Ua7A",
+        "source": "https://www.youtube.com/watch?v=maQ8rV3Ua7A",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "mesa-flexora",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "leg-curl",
+        "sourceName": "Leg Curl",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-curl/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-curl/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=2-ULaRrQa7c",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      },
+      "reviewNote": "Conferir equipamento, postura e variante específica antes de aprovar."
+    },
+    {
+      "slug": "stiff-halteres",
+      "reviewStatus": "pending",
+      "image": null,
+      "video": {
+        "url": "https://www.youtube.com/watch?v=9-ddTPZ5gok",
+        "source": "https://www.youtube.com/watch?v=9-ddTPZ5gok",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "elevacao-pelvica",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "hip-thrusts",
+        "sourceName": "Hip Thrust",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hip-thrusts/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hip-thrusts/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=ptK0azw0XwM",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "cadeira-abdutora",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "hip-abduction-machine",
+        "sourceName": "Hip Abduction",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hip-abduction-machine/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hip-abduction-machine/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=e2gmqTG10gQ",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "panturrilha-em-pe",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "calf-raises",
+        "sourceName": "Calf Raises",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/calf-raises/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/calf-raises/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=824pMjvGXgc",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      },
+      "reviewNote": "Conferir equipamento, postura e variante específica antes de aprovar."
+    },
+    {
+      "slug": "desenvolvimento-halteres",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "dumbbell-shoulder-press",
+        "sourceName": "Dumbbell Shoulder Press",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-shoulder-press/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-shoulder-press/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=EuQAfhXBEvs",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "elevacao-lateral",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "lateral-raises",
+        "sourceName": "Lateral Raise",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/lateral-raises/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/lateral-raises/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=IwWvZ0rINXs",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "crucifixo-inverso",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "rear-delt-fly",
+        "sourceName": "Rear Delt Fly",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/rear-delt-fly/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/rear-delt-fly/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=5HDkxzxe400",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "rosca-direta",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "barbell-curl",
+        "sourceName": "Barbell Curl",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/barbell-curl/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/barbell-curl/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=Q8TqfD8E7BU",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "rosca-martelo",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "hammer-curls",
+        "sourceName": "Hammer Curl",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hammer-curls/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hammer-curls/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=0qkQy8V2FC0",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "triceps-corda",
+      "reviewStatus": "pending",
+      "image": null,
+      "video": {
+        "url": "https://www.youtube.com/watch?v=dTqDKC0D6P4",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "triceps-testa",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "dumbbell-skull-crusher",
+        "sourceName": "Dumbbell Skull Crusher",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-skull-crusher/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-skull-crusher/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=SbAykzCE-xk",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "prancha",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "plank",
+        "sourceName": "Plank",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "hold": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/plank/hold.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=qNRqGqESAWU",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "abdominal-crunch",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "crunches",
+        "sourceName": "Crunch",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/crunches/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/crunches/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=7YxVRiATugo",
+        "source": "https://www.leandrotwin.com.br/assessoria/arquivos/lista-de-videos-de-exercicios.pdf",
+        "embeddingVerified": false
+      }
+    },
+    {
+      "slug": "dead-bug",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "dead-bug",
+        "sourceName": "Dead Bug",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dead-bug/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dead-bug/end.webp"
+        }
+      },
+      "video": null
+    },
+    {
+      "slug": "caminhada-esteira",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "treadmill-incline-walk",
+        "sourceName": "Treadmill Incline Walk",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "hold": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/treadmill-incline-walk/hold.webp"
+        }
+      },
+      "video": null,
+      "reviewNote": "Conferir equipamento, postura e variante específica antes de aprovar."
+    },
+    {
+      "slug": "bicicleta-ergometrica",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "stationary-bike",
+        "sourceName": "Stationary Bike",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "hold": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/stationary-bike/hold.webp"
+        }
+      },
+      "video": null
+    },
+    {
+      "slug": "alongamento-peitoral",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "doorway-chest-stretch",
+        "sourceName": "Chest Stretch on Post",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "hold": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/doorway-chest-stretch/hold.webp"
+        }
+      },
+      "video": null,
+      "reviewNote": "Conferir equipamento, postura e variante específica antes de aprovar."
+    },
+    {
+      "slug": "mobilidade-toracica",
+      "reviewStatus": "pending",
+      "image": {
+        "sourceId": "thoracic-rotations",
+        "sourceName": "Thoracic Rotations",
+        "license": "CC0-1.0 (as declared by source)",
+        "frames": {
+          "start": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/thoracic-rotations/start.webp",
+          "end": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/thoracic-rotations/end.webp"
+        }
+      },
+      "video": {
+        "url": "https://www.youtube.com/watch?v=3OBtiNBbaLo",
+        "source": "https://www.youtube.com/watch?v=3OBtiNBbaLo",
+        "embeddingVerified": false
+      },
+      "reviewNote": "Conferir equipamento, postura e variante específica antes de aprovar."
+    }
+  ]
+}
