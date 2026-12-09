@@ -445,6 +445,9 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
       const { rows } = await pool.query(
         `SELECT e.id, e.name, e.category, e.muscle_groups AS "muscleGroups",
                 e.description, e.video_url AS "videoUrl",
+                e.image_url AS "imageUrl", e.equipment,
+                e.primary_muscles AS "primaryMuscles", e.secondary_muscles AS "secondaryMuscles",
+                CASE WHEN e.owner_id IS NULL THEN 'atlas' ELSE 'personal' END AS source,
                 (e.video_data IS NOT NULL) AS "hasUploadedVideo",
                 e.video_mime AS "videoMime", e.video_filename AS "videoFilename",
                 e.owner_id AS "ownerId", e.created_at AS "createdAt"

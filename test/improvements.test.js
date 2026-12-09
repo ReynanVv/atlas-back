@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mapWgerExercise } from '../src/improvements/external-exercises.js'
+import { catalogId, exerciseCatalog, ensureExerciseCatalog } from '../src/improvements/exercise-catalog.js'
 import { normalizePrescription, overallWorkoutStatus, unionPrescriptionDays } from '../src/improvements/shared.js'
 
 test('normalizePrescription keeps arbitrary names and validates exercises', () => {
@@ -27,19 +27,24 @@ test('overallWorkoutStatus prioritizes pending work', () => {
   assert.equal(overallWorkoutStatus([{ status: 'Realizado' }, { status: 'Realizado' }]), 'Realizado')
 })
 
-test('mapWgerExercise prioritizes Brazilian Portuguese translation', () => {
-  const item = mapWgerExercise({
-    id: 10,
-    translations: [
-      { language: { code: 'en' }, name: 'Bench press', description: '<p>Press</p>' },
-      { language: { code: 'pt-br' }, name: 'Supino reto', description: '<p>Empurre a barra</p>' },
-    ],
-    category: { name: 'Peito' },
-    muscles: [{ name_en: 'Pectoralis major' }],
-    images: [{ image: 'https://example.com/a.jpg' }],
-    videos: [{ video: 'https://example.com/a.mp4' }],
-  })
-  assert.equal(item.name, 'Supino reto')
-  assert.equal(item.description, 'Empurre a barra')
-  assert.equal(item.videoUrl, 'https://example.com/a.mp4')
+test('Atlas catalog contains unique stable UUIDs and original Portuguese descriptions', () => {
+  assert.ok(exerciseCatalog.length >= 30)
+  assert.equal(new Set(exerciseCatalog.map(ex => ex.id)).size, exerciseCatalog.length)
+  assert.equal(new Set(exerciseCatalog.map(ex => ex.slug)).size, exerciseCatalog.length)
+  for (const ex of exerciseCatalog) {
+    assert.match(ex.id, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/)
+    assert.equal(ex.id, catalogId(ex.slug))
+    assert.ok(ex.name && ex.description && ex.category && ex.equipment && ex.primaryMuscles.length)
+  }
+})
+
+test('catalog seeding writes only shared rows and does not overwrite existing media', async () => {
+  const calls = []
+  await ensureExerciseCatalog({ query: async (sql, params) => { calls.push({ sql, params }) } })
+  assert.equal(calls.length, exerciseCatalog.length + 1)
+  for (const call of calls.slice(1)) {
+    assert.match(call.sql, /VALUES \(\$1, NULL/)
+    assert.match(call.sql, /ON CONFLICT \(id\) DO NOTHING/)
+    assert.equal(call.params.length, 9)
+  }
 })
