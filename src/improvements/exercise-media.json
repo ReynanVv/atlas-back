@@ -1,0 +1,162 @@
+{
+  "supino-reto-barra": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/bench-press/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/bench-press/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=EZMYCLKuGow"
+  },
+  "supino-inclinado-halteres": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/incline-dumbbell-press/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/incline-dumbbell-press/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=WP1VLAt8hbM"
+  },
+  "crucifixo-halteres": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-fly/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-fly/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=uDMmccuPVPQ"
+  },
+  "flexao-bracos": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/push-up/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/push-up/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=dHgoYiCraCw"
+  },
+  "puxada-frontal": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/lat-pulldown/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/lat-pulldown/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=pJM_rHhluK8"
+  },
+  "remada-curvada-barra": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/bent-over-row/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/bent-over-row/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=TfxJMertfsw"
+  },
+  "remada-baixa": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/seated-cable-row/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/seated-cable-row/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=HpWWreyaBN0"
+  },
+  "remada-unilateral": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-row/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-row/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=m4h4jT9patY"
+  },
+  "barra-fixa": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/pull-up/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/pull-up/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=thg6cGXSlvY"
+  },
+  "agachamento-livre": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/squat/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/squat/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=zgk71dUUt0Y"
+  },
+  "leg-press": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-press/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-press/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=nY8UsiAqwds"
+  },
+  "cadeira-extensora": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-extension/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-extension/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=el3oHblB5DM"
+  },
+  "afundo": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-lunge/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-lunge/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=Umzor-_g-tQ"
+  },
+  "mesa-flexora": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-curl/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/leg-curl/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=2-ULaRrQa7c"
+  },
+  "stiff-halteres": {
+    "imageUrl": null,
+    "imageEndUrl": null,
+    "videoUrl": "https://www.youtube.com/watch?v=u1E3_u2gJYE"
+  },
+  "elevacao-pelvica": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hip-thrusts/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hip-thrusts/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=ptK0azwOXwM"
+  },
+  "cadeira-abdutora": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hip-abduction-machine/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hip-abduction-machine/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=e2gmqTG1OgQ"
+  },
+  "panturrilha-em-pe": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/calf-raises/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/calf-raises/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=824pMjvGXgc"
+  },
+  "desenvolvimento-halteres": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-shoulder-press/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-shoulder-press/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=EuQAfhXBEvs"
+  },
+  "elevacao-lateral": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/lateral-raises/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/lateral-raises/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=IwWvZ0rlNXs"
+  },
+  "crucifixo-inverso": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/rear-delt-fly/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/rear-delt-fly/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=5HDkxzxe400"
+  },
+  "rosca-direta": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/barbell-curl/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/barbell-curl/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=Q8TqfD8E7BU"
+  },
+  "rosca-martelo": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hammer-curls/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/hammer-curls/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=0qkQy8V2FC0"
+  },
+  "triceps-corda": {
+    "imageUrl": null,
+    "imageEndUrl": null,
+    "videoUrl": "https://www.youtube.com/watch?v=dTqDKC0D6P4"
+  },
+  "triceps-testa": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-skull-crusher/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dumbbell-skull-crusher/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=SbAykzCE-xk"
+  },
+  "prancha": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/plank/hold.webp",
+    "imageEndUrl": null,
+    "videoUrl": "https://www.youtube.com/watch?v=qNRqGqESAWU"
+  },
+  "abdominal-crunch": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/crunches/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/crunches/end.webp",
+    "videoUrl": "https://www.youtube.com/watch?v=7YxVRiATugo"
+  },
+  "dead-bug": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dead-bug/start.webp",
+    "imageEndUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/dead-bug/end.webp",
+    "videoUrl": null
+  },
+  "caminhada-esteira": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/treadmill-incline-walk/hold.webp",
+    "imageEndUrl": null,
+    "videoUrl": null
+  },
+  "bicicleta-ergometrica": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/stationary-bike/hold.webp",
+    "imageEndUrl": null,
+    "videoUrl": null
+  },
+  "alongamento-peitoral": {
+    "imageUrl": "https://raw.githubusercontent.com/MarvinNazari/exercise-images/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/images/doorway-chest-stretch/hold.webp",
+    "imageEndUrl": null,
+    "videoUrl": "https://www.youtube.com/watch?v=66L9MaoBuNQ"
+  },
+  "mobilidade-toracica": {
+    "imageUrl": null,
+    "imageEndUrl": null,
+    "videoUrl": null
+  }
+}

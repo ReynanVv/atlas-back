@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+
+const media = JSON.parse(readFileSync(new URL('./exercise-media.json', import.meta.url), 'utf8'))
 
 // Original Atlas text. Media is deliberately nullable until individually verified.
 // Keep slugs stable: they determine the persistent global exercise UUID.
@@ -44,6 +47,7 @@ export function catalogId(slug) {
 
 export const exerciseCatalog = entries.map(([slug, name, category, equipment, primary, secondary, description]) => ({
   id: catalogId(slug), slug, name, category, equipment, description,
+  ...media[slug],
   primaryMuscles: primary.split('|').filter(Boolean),
   secondaryMuscles: secondary.split('|').filter(Boolean),
 }))
@@ -55,18 +59,23 @@ export async function ensureExerciseCatalog(pool) {
       ADD COLUMN IF NOT EXISTS equipment TEXT NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS primary_muscles TEXT[] NOT NULL DEFAULT '{}',
       ADD COLUMN IF NOT EXISTS secondary_muscles TEXT[] NOT NULL DEFAULT '{}',
-      ADD COLUMN IF NOT EXISTS image_url TEXT;
+      ADD COLUMN IF NOT EXISTS image_url TEXT,
+      ADD COLUMN IF NOT EXISTS image_end_url TEXT;
   `)
   for (const ex of exerciseCatalog) {
     await pool.query(
       `INSERT INTO atlas_exercises
         (id, owner_id, catalog_slug, name, category, equipment, muscle_groups,
-         primary_muscles, secondary_muscles, description)
-       VALUES ($1, NULL, $2, $3, $4, $5, $6::text[], $7::text[], $8::text[], $9)
-       ON CONFLICT (id) DO NOTHING`,
+         primary_muscles, secondary_muscles, description, image_url, image_end_url, video_url)
+       VALUES ($1, NULL, $2, $3, $4, $5, $6::text[], $7::text[], $8::text[], $9, $10, $11, $12)
+       ON CONFLICT (id) DO UPDATE SET
+         image_url = COALESCE(atlas_exercises.image_url, EXCLUDED.image_url),
+         image_end_url = COALESCE(atlas_exercises.image_end_url, EXCLUDED.image_end_url),
+         video_url = COALESCE(atlas_exercises.video_url, EXCLUDED.video_url)
+       WHERE atlas_exercises.owner_id IS NULL AND atlas_exercises.catalog_slug = EXCLUDED.catalog_slug`,
       [ex.id, ex.slug, ex.name, ex.category, ex.equipment,
         [...new Set([...ex.primaryMuscles, ...ex.secondaryMuscles])],
-        ex.primaryMuscles, ex.secondaryMuscles, ex.description]
+        ex.primaryMuscles, ex.secondaryMuscles, ex.description, ex.imageUrl, ex.imageEndUrl, ex.videoUrl]
     )
   }
 }

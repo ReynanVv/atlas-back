@@ -44,7 +44,8 @@ test('catalog seeding writes only shared rows and does not overwrite existing me
   assert.equal(calls.length, exerciseCatalog.length + 1)
   for (const call of calls.slice(1)) {
     assert.match(call.sql, /VALUES \(\$1, NULL/)
-    assert.match(call.sql, /ON CONFLICT \(id\) DO NOTHING/)
-    assert.equal(call.params.length, 9)
+    assert.match(call.sql, /ON CONFLICT \(id\) DO UPDATE/)
+    assert.equal(call.params.length, 12)
+    assert.match(call.sql, /COALESCE\(atlas_exercises.video_url/)
   }
 })
