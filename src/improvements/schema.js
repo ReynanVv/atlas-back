@@ -1,6 +1,8 @@
 import crypto from 'node:crypto'
+import { ensureExerciseCatalog } from './exercise-catalog.js'
 
 export async function ensureAtlasImprovementsSchema(pool) {
+  await ensureExerciseCatalog(pool)
   await pool.query(`
     ALTER TABLE atlas_users
       ADD COLUMN IF NOT EXISTS trainer_public BOOLEAN NOT NULL DEFAULT FALSE;
