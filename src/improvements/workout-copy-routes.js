@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { normalizePrescription } from './shared.js'
 import { insertPrescriptions, validateStudentAvailability, workoutLegacyFields } from './workout-persistence.js'
 import { loadOwnedWorkout, loadWorkoutPayload } from './workout-data.js'
+import { requireActiveLink, validateExerciseReferences } from './access.js'
 
 export function registerWorkoutCopyRoutes({ app, pool, atlasRequireAuth, atlasRole }) {
   app.post('/atlas-api/workouts/:id/copy', atlasRequireAuth, atlasRole('trainer'), async (req, res, next) => {
@@ -15,6 +16,7 @@ export function registerWorkoutCopyRoutes({ app, pool, atlasRequireAuth, atlasRo
         return res.status(400).json({ error: 'Escolha um aluno diferente para exportar o treino.' })
       }
 
+      await requireActiveLink(pool, req.atlasUser.id, targetStudentId)
       const payload = await loadWorkoutPayload(pool, source)
       const availabilityResult = await pool.query(
         'SELECT day_of_week FROM atlas_availability WHERE student_id = $1 ORDER BY day_of_week',
@@ -43,6 +45,7 @@ export function registerWorkoutCopyRoutes({ app, pool, atlasRequireAuth, atlasRo
         }, index)
       })
 
+      await validateExerciseReferences(pool, req.atlasUser.id, prescriptions)
       await validateStudentAvailability(pool, req.atlasUser.id, targetStudentId, prescriptions)
       const legacy = workoutLegacyFields(prescriptions)
       const copiedWorkoutId = crypto.randomUUID()
@@ -86,6 +89,7 @@ export function registerWorkoutCopyRoutes({ app, pool, atlasRequireAuth, atlasRo
         prescriptions: prescriptions.length,
       })
     } catch (error) {
+      if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message })
       if (/dia válido|dias disponíveis/i.test(error.message || '')) {
         return res.status(400).json({ error: error.message })
       }
