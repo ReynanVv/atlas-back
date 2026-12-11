@@ -1,8 +1,12 @@
 import crypto from 'node:crypto'
+import { ensureAnalyticsSchema } from './analytics-routes.js'
+import { ensureProgressRecordsSchema } from './progress-records-schema.js'
 import { ensureExerciseCatalog } from './exercise-catalog.js'
 
 export async function ensureAtlasImprovementsSchema(pool) {
   await ensureExerciseCatalog(pool)
+  await ensureAnalyticsSchema(pool)
+  await ensureProgressRecordsSchema(pool)
   await pool.query(`
     ALTER TABLE atlas_users
       ADD COLUMN IF NOT EXISTS trainer_public BOOLEAN NOT NULL DEFAULT FALSE;
