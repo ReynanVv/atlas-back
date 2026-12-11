@@ -76,7 +76,9 @@ export async function loadOwnedWorkout(pool, workoutId, trainerId) {
      FROM atlas_workouts w
      JOIN atlas_users t ON t.id = w.trainer_id
      JOIN atlas_users s ON s.id = w.student_id
-     WHERE w.id = $1 AND w.trainer_id = $2`,
+     WHERE w.id = $1 AND w.trainer_id = $2
+       AND EXISTS (SELECT 1 FROM atlas_trainer_students ts
+                   WHERE ts.trainer_id = w.trainer_id AND ts.student_id = w.student_id)`,
     [workoutId, trainerId]
   )
   return rows[0] || null

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { unionPrescriptionDays } from './shared.js'
+import { requireActiveLink } from './access.js'
 
 export async function insertPrescriptions(client, workoutId, prescriptions) {
   for (let position = 0; position < prescriptions.length; position += 1) {
@@ -39,15 +40,7 @@ export async function replacePrescriptions(client, workoutId, prescriptions) {
 }
 
 export async function validateStudentAvailability(pool, trainerId, studentId, prescriptions) {
-  const linked = await pool.query(
-    'SELECT 1 FROM atlas_trainer_students WHERE trainer_id = $1 AND student_id = $2',
-    [trainerId, studentId]
-  )
-  if (!linked.rowCount) {
-    const error = new Error('Aluno não vinculado.')
-    error.statusCode = 400
-    throw error
-  }
+  await requireActiveLink(pool, trainerId, studentId)
 
   const availabilityResult = await pool.query(
     'SELECT day_of_week FROM atlas_availability WHERE student_id = $1 ORDER BY day_of_week',

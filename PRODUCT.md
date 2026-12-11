@@ -48,3 +48,7 @@ Enquanto houver legado compartilhado, mudanças de schema devem ser aditivas e n
 22. Alunos que concluíram ao menos uma sessão prescrita por um professor podem avaliá-lo de 1 a 5 estrelas com comentário opcional. Cada aluno possui uma avaliação por professor, que pode ser atualizada. A média e a quantidade de avaliações aparecem no perfil público.
 
 23. O professor possui uma página privada de avaliações recebidas com nota média, total, distribuição por estrelas e lista de avaliações/comentários dos alunos.
+
+## Regras adicionais de isolamento e integridade
+
+O aluno conserva acesso a seus treinos e histórico após desvinculação; o professor não consulta nem altera planos/sessões de ex-alunos pela API enquanto não houver vínculo ativo. Referências a exercícios particulares exigem propriedade do professor; exercícios globais são compartilhados. Vídeos particulares só são acessíveis ao proprietário ou ao aluno destinatário de uma prescrição legítima. Referências a templates exigem propriedade. O e-mail de cadastro de professor não vinculado não é público. Convites são de uso único, consumidos sob bloqueio transacional. Séries registradas devem pertencer à prescrição e estar dentro da quantidade prevista.

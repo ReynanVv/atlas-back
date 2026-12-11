@@ -3,6 +3,7 @@ import { isWorkoutEditable } from '../domain/workouts.js'
 import { cleanText, normalizePrescription } from './shared.js'
 import { insertPrescriptions, replacePrescriptions, validateStudentAvailability, workoutLegacyFields } from './workout-persistence.js'
 import { loadOwnedWorkout, loadWorkoutPayload } from './workout-data.js'
+import { requireActiveLink, validateExerciseReferences, validateTemplateReference } from './access.js'
 
 async function templateFallback(pool, trainerId, templateId, body) {
   if (!templateId) return null
@@ -80,14 +81,16 @@ function sendRouteError(res, next, error) {
 export function registerWorkoutRoutes({ app, pool, atlasRequireAuth, atlasRole }) {
   app.get('/atlas-api/workouts', atlasRequireAuth, async (req, res, next) => {
     try {
-      const ownerColumn = req.atlasUser.role === 'trainer' ? 'w.trainer_id' : 'w.student_id'
+      const trainerMode = req.atlasUser.role === 'trainer'
+      const ownerColumn = trainerMode ? 'w.trainer_id' : 'w.student_id'
+      const activeLinkClause = trainerMode ? 'AND EXISTS (SELECT 1 FROM atlas_trainer_students ts WHERE ts.trainer_id = w.trainer_id AND ts.student_id = w.student_id)' : ''
       const { rows: workouts } = await pool.query(
         `SELECT w.*, t.name AS trainer_name, t.avatar_url AS trainer_avatar_url,
                 s.name AS student_name
          FROM atlas_workouts w
          JOIN atlas_users t ON t.id = w.trainer_id
          JOIN atlas_users s ON s.id = w.student_id
-         WHERE ${ownerColumn} = $1
+         WHERE ${ownerColumn} = $1 ${activeLinkClause}
          ORDER BY w.created_at DESC`,
         [req.atlasUser.id]
       )
@@ -105,7 +108,10 @@ export function registerWorkoutRoutes({ app, pool, atlasRequireAuth, atlasRole }
       const name = cleanText(req.body?.name, 'Nome do treino', true, 120)
       const description = cleanText(req.body?.description, 'Descrição', false, 2000)
       const notes = cleanText(req.body?.notes, 'Observações', false, 3000)
+      await requireActiveLink(pool, req.atlasUser.id, studentId)
+      await validateTemplateReference(pool, req.atlasUser.id, templateId)
       const prescriptions = await prescriptionsFromBody(pool, req.atlasUser.id, req.body)
+      await validateExerciseReferences(pool, req.atlasUser.id, prescriptions)
       await validateStudentAvailability(pool, req.atlasUser.id, studentId, prescriptions)
       const legacy = workoutLegacyFields(prescriptions)
 
@@ -171,7 +177,10 @@ export function registerWorkoutRoutes({ app, pool, atlasRequireAuth, atlasRole }
       const notes = req.body?.notes == null
         ? (current.notes || '')
         : cleanText(req.body.notes, 'Observações', false, 3000)
+      await requireActiveLink(pool, req.atlasUser.id, studentId)
+      if (req.body?.templateId !== undefined) await validateTemplateReference(pool, req.atlasUser.id, templateId)
       const prescriptions = await prescriptionsFromBody(pool, req.atlasUser.id, req.body, currentPayload)
+      await validateExerciseReferences(pool, req.atlasUser.id, prescriptions)
       await validateStudentAvailability(pool, req.atlasUser.id, studentId, prescriptions)
       const legacy = workoutLegacyFields(prescriptions)
 

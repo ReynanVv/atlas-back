@@ -73,7 +73,9 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
   app.get('/atlas-api/trainers/public', atlasRequireAuth, atlasRole('student'), async (req, res, next) => {
     try {
       const { rows } = await pool.query(
-        `SELECT u.id, u.name, u.email, u.avatar_url AS "avatarUrl",
+        `SELECT u.id, u.name, CASE WHEN EXISTS (
+                  SELECT 1 FROM atlas_trainer_students ts WHERE ts.trainer_id = u.id AND ts.student_id = $1
+                ) THEN u.email ELSE NULL END AS email, u.avatar_url AS "avatarUrl",
                 EXISTS (
                   SELECT 1 FROM atlas_trainer_students ts
                   WHERE ts.trainer_id = u.id AND ts.student_id = $1

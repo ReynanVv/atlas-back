@@ -559,12 +559,12 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
          FROM atlas_exercises e
          WHERE e.id = $1
            AND (
-             e.owner_id = $2
+             e.owner_id IS NULL OR e.owner_id = $2
              OR EXISTS (
                SELECT 1
                FROM atlas_workout_exercises we
                JOIN atlas_workouts w ON w.id = we.workout_id
-               WHERE we.exercise_id = e.id AND (w.trainer_id = $2 OR w.student_id = $2)
+               WHERE we.exercise_id = e.id AND e.owner_id = w.trainer_id AND w.student_id = $2
              )
            )`,
         [req.params.id, req.atlasUser.id]

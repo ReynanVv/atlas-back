@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { cleanText, normalizeExercise } from './shared.js'
+import { validateExerciseReferences } from './access.js'
 
 function normalizeTemplatePrescription(input = {}, index = 0) {
   const exercises = Array.isArray(input.exercises) ? input.exercises.map(normalizeExercise) : []
@@ -122,6 +123,7 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       const description = cleanText(req.body?.description, 'Descrição', false, 2000)
       const notes = cleanText(req.body?.notes, 'Observações gerais', false, 3000)
       const prescriptions = normalizeTemplateBody(req.body)
+      await validateExerciseReferences(client, req.atlasUser.id, prescriptions)
       const estimatedMinutes = Math.max(0, ...prescriptions.map((item) => item.estimatedMinutes))
       const templateId = crypto.randomUUID()
 
@@ -142,6 +144,7 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       res.status(201).json(await templatePayload(pool, rows[0]))
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
+      if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message })
       if (/obrigatório|Adicione pelo menos/i.test(error.message || '')) {
         return res.status(400).json({ error: error.message })
       }
@@ -172,6 +175,7 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       const prescriptions = req.body?.prescriptions === undefined
         ? currentPayload.prescriptions.map(normalizeTemplatePrescription)
         : normalizeTemplateBody(req.body)
+      await validateExerciseReferences(client, req.atlasUser.id, prescriptions)
       const estimatedMinutes = Math.max(0, ...prescriptions.map((item) => item.estimatedMinutes))
 
       await client.query('BEGIN')
@@ -194,6 +198,7 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       res.json(await templatePayload(pool, rows[0]))
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
+      if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message })
       if (/obrigatório|Adicione pelo menos/i.test(error.message || '')) {
         return res.status(400).json({ error: error.message })
       }

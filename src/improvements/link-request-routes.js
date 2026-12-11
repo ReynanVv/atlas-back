@@ -25,6 +25,7 @@ export function registerLinkRequestRoutes({ app, pool, atlasRequireAuth, atlasRo
   app.post('/atlas-api/trainers/:id/request', atlasRequireAuth, atlasRole('student'), async (req, res, next) => {
     const client = await pool.connect()
     try {
+      if (req.params.id === req.atlasUser.id) return res.status(400).json({ error: 'Você não pode solicitar vínculo consigo mesmo.' })
       const message = normalizeRequestMessage(req.body?.message)
       await client.query('BEGIN')
 
