@@ -46,4 +46,4 @@ NODE_ENV=production
 - `docs/quality.md` — checks e estratégia de legado;
 - `docs/setup.md` — adoção do toolkit.
 
-O serviço ainda contém legado do ControlFinance por segurança da migração. A remoção desse legado deve ocorrer em mudanças separadas e verificáveis.
+O serviço administra somente o domínio Atlas. O banco pode ser compartilhado com o ControlFinance, mas nenhuma rota ou inicialização de tabela financeira é mantida aqui. Não remover tabelas financeiras nem trocar a conexão sem plano explícito.

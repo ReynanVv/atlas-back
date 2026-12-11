@@ -30,12 +30,11 @@ Este repositório implementa a API do Atlas. As regras abaixo são contratos de 
 
 ## Lacunas conhecidas
 
-- o backend dedicado ainda contém rotas e helpers herdados do ControlFinance;
 - os arquivos `server.js` e `atlas-extra.js` continuam grandes e devem ser separados por domínio de forma incremental.
 
 ## Restrição de migração
 
-Enquanto houver legado compartilhado, mudanças de schema devem ser aditivas e não destrutivas sem uma migração explicitamente planejada.
+O PostgreSQL pode continuar compartilhado com o ControlFinance. O Atlas administra somente suas tabelas atlas_*. Mudanças de schema devem ser aditivas e não destrutivas sem uma migração explicitamente planejada; não acessar, alterar ou excluir tabelas financeiras.
 
 18. O template representa o treino completo, incluindo suas prescrições e exercícios. Uma prescrição isolada não é um template de treino.
 
