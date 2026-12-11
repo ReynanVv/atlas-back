@@ -48,3 +48,7 @@ Enquanto houver legado compartilhado, mudanças de schema devem ser aditivas e n
 22. Alunos que concluíram ao menos uma sessão prescrita por um professor podem avaliá-lo de 1 a 5 estrelas com comentário opcional. Cada aluno possui uma avaliação por professor, que pode ser atualizada. A média e a quantidade de avaliações aparecem no perfil público.
 
 23. O professor possui uma página privada de avaliações recebidas com nota média, total, distribuição por estrelas e lista de avaliações/comentários dos alunos.
+
+## Atlas Analytics
+
+Métricas do aluno consideram suas sessões concluídas; métricas do professor consideram exclusivamente as próprias prescrições de alunos com vínculo ativo. Progressão compara o mesmo ID de exercício e quantidade de repetições; exercícios manuais sem catálogo não são agrupados entre prescrições. O 1RM é estimado por Epley para séries de 1 a 10 repetições. Adesão é estimada pelo calendário atual, excluindo hoje e datas anteriores à criação da prescrição; não representa um registro histórico de ocorrências. Feedback pós-treino é opcional. Alertas são hipóteses para revisão, nunca prescrição automática. Não há alterações destrutivas de schema.

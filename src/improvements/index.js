@@ -7,6 +7,8 @@ import { registerTemplateRoutes } from './template-routes.js'
 import { registerWorkoutCopyRoutes } from './workout-copy-routes.js'
 import { registerWorkoutRoutes } from './workout-routes.js'
 
+import { registerAnalyticsRoutes } from './analytics-routes.js'
+
 export { ensureAtlasImprovementsSchema }
 
 export function registerAtlasImprovementRoutes(deps) {
@@ -17,4 +19,5 @@ export function registerAtlasImprovementRoutes(deps) {
   registerWorkoutRoutes(deps)
   registerWorkoutCopyRoutes(deps)
   registerSessionRoutes(deps)
+  registerAnalyticsRoutes(deps)
 }
