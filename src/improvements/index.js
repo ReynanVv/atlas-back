@@ -9,6 +9,8 @@ import { registerWorkoutRoutes } from './workout-routes.js'
 
 import { registerAnalyticsRoutes } from './analytics-routes.js'
 
+import { registerProgressRecordsRoutes } from './progress-records-routes.js'
+
 export { ensureAtlasImprovementsSchema }
 
 export function registerAtlasImprovementRoutes(deps) {
@@ -20,4 +22,5 @@ export function registerAtlasImprovementRoutes(deps) {
   registerWorkoutCopyRoutes(deps)
   registerSessionRoutes(deps)
   registerAnalyticsRoutes(deps)
+  registerProgressRecordsRoutes(deps)
 }

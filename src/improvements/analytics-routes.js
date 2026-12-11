@@ -78,6 +78,24 @@ export function registerAnalyticsRoutes({app,pool,atlasRequireAuth,atlasRole}) {
       res.json({days,students:result})
     }catch(error){next(error)}
   })
+  app.get('/atlas-api/sessions/:id/previous-performance',atlasRequireAuth,atlasRole('student'),async(req,res,next)=>{
+    try{
+      const {rows}=await pool.query(`SELECT e.id AS "exerciseId",prior.weight::float8 AS weight,prior.reps,
+        prior.set_number AS "setNumber",prior.completed_at AS "completedAt"
+        FROM atlas_workout_sessions current_session
+        JOIN atlas_workout_exercises e ON e.workout_id=current_session.workout_id AND e.prescription_id=current_session.prescription_id
+        JOIN LATERAL (
+          SELECT l.weight,l.reps,l.set_number,s.completed_at FROM atlas_workout_sessions s
+          JOIN atlas_set_logs l ON l.session_id=s.id AND l.completed=TRUE
+          JOIN atlas_workout_exercises ex ON ex.id=l.exercise_id AND ex.workout_id=s.workout_id AND ex.prescription_id=s.prescription_id
+          WHERE s.student_id=current_session.student_id AND s.id<>current_session.id AND s.completed_at IS NOT NULL
+          AND s.completed_at<=current_session.started_at AND l.set_number BETWEEN 1 AND ex.sets
+          AND (ex.id=e.id OR (e.exercise_id IS NOT NULL AND ex.exercise_id=e.exercise_id))
+          ORDER BY s.completed_at DESC,l.set_number DESC LIMIT 1
+        ) prior ON TRUE WHERE current_session.id=$1 AND current_session.student_id=$2`,[req.params.id,req.atlasUser.id])
+      res.json(rows)
+    }catch(e){next(e)}
+  })
   app.put('/atlas-api/sessions/:id/feedback',atlasRequireAuth,atlasRole('student'),async(req,res,next)=>{
     try{
       const feeling=req.body?.feeling||null,loadFeedback=req.body?.loadFeedback||null
