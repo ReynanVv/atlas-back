@@ -37,3 +37,11 @@ test('trainer analytics rejects an unrelated student before loading data',async(
   await handler({atlasUser:{id:'trainer-a'},params:{id:'student-b'},query:{}},res,e=>{throw e})
   assert.equal(res.code,404);assert.equal(calls,1)
 })
+
+test('historical personal record is not replaced by a weaker period mark',()=>{
+  const a=calculateAnalytics(sessions,rows,[],30,now,[{exerciseKey:'catalog:x',maxWeight:60}])
+  assert.equal(a.exercises[0].recordWeight,60)
+  assert.equal(a.exercises[0].periodRecordWeight,50)
+  assert.equal(a.summary.records,0)
+  assert.ok(a.weekly.some(w=>w.sessions===0))
+})

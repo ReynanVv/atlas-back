@@ -13,7 +13,7 @@ const max = (items, field) => Math.max(0,...items.map(x=>num(x[field])))
 const e1rm = s => s.reps>=1 && s.reps<=10 && s.weight>0 ? (s.reps===1?s.weight:round(s.weight*(1+s.reps/30))) : null
 const exerciseKey = row => row.catalogId ? 'catalog:'+row.catalogId : 'manual:'+row.exerciseInstanceId
 
-export function calculateAnalytics(sessions, rows, plans, days, now = new Date()) {
+export function calculateAnalytics(sessions, rows, plans, days, now = new Date(), previousRecords = []) {
   const today = dayKey(now)
   const start = new Date(dateMs(today)-(days-1)*DAY).toISOString().slice(0,10)
   const inPeriod = s => dayKey(s.completedAt)>=start && dayKey(s.completedAt)<=today
@@ -21,6 +21,11 @@ export function calculateAnalytics(sessions, rows, plans, days, now = new Date()
   const sessionMap = new Map(selected.map(s=>[s.id,s]))
   const sets = rows.filter(r=>sessionMap.has(r.sessionId)).map(r=>({...r,weight:num(r.weight),reps:num(r.reps),targetWeight:num(r.targetWeight),targetReps:num(r.targetReps)}))
   const grouped = new Map(), muscles = new Map(), daily = new Map(), weekly = new Map()
+  const pastRecords=new Map(previousRecords.map(r=>[r.exerciseKey,num(r.maxWeight)]))
+  for(let d=dateMs(start);d<=dateMs(today);d+=DAY){
+    const week=weekKey(new Date(d).toISOString().slice(0,10))
+    if(!weekly.has(week))weekly.set(week,{week,sessions:0,volume:0,sets:0})
+  }
   for(const s of selected){
     const day = dayKey(s.completedAt), week = weekKey(day)
     daily.set(day,(daily.get(day)||0)+1)
@@ -63,12 +68,12 @@ export function calculateAnalytics(sessions, rows, plans, days, now = new Date()
     const matching=points.filter(p=>p.sets.some(s=>s.weight===latest.weight && s.reps>0))
     const initialReps=matching.length>=2?max(matching[0].sets.filter(s=>s.weight===latest.weight),'reps'):null
     const repetitionChange=initialReps!=null?latest.reps-initialReps:null
-    let record=0, recordCount=0
+    let record=pastRecords.get(g.id)||0, recordCount=0
     for(const point of points){if(point.weight>record){if(record>0)recordCount++;record=point.weight}}
     const recent=points.slice(-5)
     const plateau=recent.length===5 && recent.every(p=>p.weight===recent[0].weight && p.reps===recent[0].reps)
     const ready=points.length>=3 && points.slice(-3).every(p=>p.sets.every(s=>s.targetWeight>0&&s.weight>=s.targetWeight&&s.reps>=s.targetReps))
-    return {id:g.id,name:g.name,manual:g.manual,points,latestWeight:latest.weight,latestReps:latest.reps,firstWeight:first.weight,baselineWeight,progression,repetitionChange,recordWeight:record,recordCount,plateau,ready,estimated1RM:latest.estimated1RM}
+    return {id:g.id,name:g.name,manual:g.manual,points,latestWeight:latest.weight,latestReps:latest.reps,firstWeight:first.weight,baselineWeight,progression,repetitionChange,recordWeight:record,periodRecordWeight:max(points,'weight'),recordCount,plateau,ready,estimated1RM:latest.estimated1RM}
   }).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))
   // Estimate based on current prescription schedules, not historical occurrence snapshots.
   const doneKeys=new Set(selected.map(s=>s.prescriptionId+':'+dayKey(s.startedAt)))
@@ -83,18 +88,22 @@ export function calculateAnalytics(sessions, rows, plans, days, now = new Date()
   }
   const durations=selected.map(s=>(new Date(s.completedAt)-new Date(s.startedAt))/60000).filter(x=>x>=0&&Number.isFinite(x))
   const latest=selected.at(-1)
-  const allLatest=sessions.slice().sort((a,b)=>new Date(a.completedAt)-new Date(b.completedAt)).at(-1)
+  const currentWeek=weekKey(today)
+  let streak=0
+  let cursor=dateMs(currentWeek)
+  if(!weekly.get(currentWeek)?.sessions)cursor-=7*DAY
+  while(weekly.get(new Date(cursor).toISOString().slice(0,10))?.sessions){streak++;cursor-=7*DAY}
   const calendar=Array.from({length:days},(_,i)=>{
     const date=new Date(dateMs(start)+i*DAY).toISOString().slice(0,10)
     return {date,count:daily.get(date)||0}
   })
   return {days,start,end:today,summary:{sessions:selected.length,volume:round(totalVolume),sets:sets.length,reps:completedReps,
-    trainingDays:daily.size,averageMinutes:durations.length?round(durations.reduce((a,b)=>a+b,0)/durations.length):null,
+    trainingDays:daily.size,weeksConsecutive:streak,averageMinutes:durations.length?round(durations.reduce((a,b)=>a+b,0)/durations.length):null,
     adherence:planned?round(fulfilled/planned*100):null,planned,fulfilled,adherenceEstimated:true,
     repCompliance:sets.length?round(metReps/sets.length*100):null,weightCompliance:weightedSets?round(metWeight/weightedSets*100):null,
     progressing:exercises.filter(e=>e.progression>0||e.repetitionChange>0).length,
     comparable:exercises.filter(e=>e.progression!==null||e.repetitionChange!==null).length,
-    records:exercises.reduce((n,e)=>n+e.recordCount,0),lastCompletedAt:allLatest?.completedAt||null},
+    records:exercises.reduce((n,e)=>n+e.recordCount,0),lastCompletedAt:latest?.completedAt||null},
     exercises,weekly:[...weekly.values()].sort((a,b)=>a.week.localeCompare(b.week)).map(w=>({...w,volume:round(w.volume)})),
     muscles:[...muscles.values()].sort((a,b)=>b.primary-a.primary||a.name.localeCompare(b.name)),calendar,
     sessions:selected.slice().reverse(),alerts:exercises.flatMap(e=>[
