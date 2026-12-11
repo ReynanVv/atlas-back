@@ -25,7 +25,7 @@
 - Novos módulos JS devem ficar abaixo de 350 linhas; `server.js` e `atlas-extra.js` são legado temporário.
 - Regras puras de domínio devem preferir `src/domain/` e testes determinísticos.
 - Refatore por responsabilidade e mantenha contratos HTTP existentes.
-- Não remova legado do ControlFinance sem cobertura e plano de migração.
+- Não reintroduza rotas ou SQL financeiro; preserve tabelas e dados do ControlFinance no banco compartilhado.
 - Rode `npm run verify` em mudanças relevantes.
 
 ## Segurança de produção

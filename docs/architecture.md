@@ -2,14 +2,14 @@
 
 ## Estado atual
 
-O serviço dedicado do Atlas foi separado do repositório ControlFinance sem remover imediatamente o legado compartilhado. Essa escolha preservou dados e reduziu risco de migração, mas deixou `server.js` e `atlas-extra.js` maiores do que o desejável.
+O serviço dedicado do Atlas foi separado do repositório ControlFinance. As rotas, inicialização de tabelas e interface financeira duplicadas foram removidas. O banco pode continuar compartilhado; `server.js` e `atlas-extra.js` ainda precisam de modularização por domínio.
 
 ## Fronteiras atuais
 
-- `server.js`: bootstrap Express, conexão PostgreSQL e rotas herdadas/Atlas.
+- `server.js`: bootstrap Express, conexão PostgreSQL e rotas Atlas.
 - `atlas-extra.js`: schemas e rotas adicionais do Atlas.
 - `src/domain/workouts.js`: regras puras de agenda/status de treino.
-- PostgreSQL: tabelas `atlas_*` no banco compartilhado durante a migração.
+- PostgreSQL: tabelas `atlas_*` no banco compartilhado, sem acesso intencional às tabelas financeiras.
 
 ## Direção de refatoração
 
@@ -32,4 +32,4 @@ Queries devem continuar parametrizadas. Regras puras não devem depender de Expr
 
 ## Migração
 
-A limpeza do legado do ControlFinance deve ser feita depois de cobertura suficiente, sem apagar tabelas ou dados `atlas_*` e sem trocar `DATABASE_URL` implicitamente.
+A limpeza do código não executa migração de dados: não remove tabelas `cf_*` nem `atlas_*` e não troca `DATABASE_URL`. O ControlFinance original continua responsável pelo próprio schema. Separar credenciais e permissões do banco é uma melhoria de segurança futura; prefixos não garantem isolamento. A raiz do serviço retorna identificação JSON; rotas desconhecidas retornam 404. O health check oficial permanece `/atlas-api/health`.

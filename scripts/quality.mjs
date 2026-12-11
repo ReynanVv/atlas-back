@@ -4,7 +4,7 @@ import path from 'node:path'
 const ROOT = process.cwd()
 const MAX_LINES = 350
 const LEGACY_OVERSIZED = new Set(['server.js', 'atlas-extra.js'])
-const roots = ['server.js', 'atlas-extra.js', 'src']
+const roots = ['server.js', 'atlas-extra.js', 'src', 'public']
 const files = []
 
 function walk(target) {
@@ -30,6 +30,10 @@ for (const file of files) {
   if (lineCount > MAX_LINES) {
     if (LEGACY_OVERSIZED.has(relative)) warnings.push(`${relative}: ${lineCount} linhas (legado; refatoração incremental)`)
     else failures.push(`${relative}: ${lineCount} linhas excede o teto de ${MAX_LINES}`)
+  }
+
+  if (/\bcf_[a-z_]+\b|controlfinance|control finance|['"\x60]\/api(?:\/|['"\x60])/i.test(content)) {
+    failures.push(`${relative}: legado financeiro não pertence ao serviço Atlas`)
   }
 
   if (relative !== 'server.js' && /\bintensity\b|intensidade/i.test(content)) {

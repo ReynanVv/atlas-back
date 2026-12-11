@@ -12,7 +12,8 @@ Modo: **projeto existente**, preservando Express, PostgreSQL, Render e contratos
 - CI no GitHub;
 - `node --check` para sintaxe;
 - testes nativos com `node:test`;
-- extração de regra de agenda/status para `src/domain/workouts.js`.
+- extração de regra de agenda/status para `src/domain/workouts.js`;
+- remoção do código financeiro duplicado sem migração de dados.
 
 ### Não aplicado de propósito
 
@@ -25,7 +26,6 @@ Modo: **projeto existente**, preservando Express, PostgreSQL, Render e contratos
 ### Pendências
 
 - separar módulos de domínio/rotas de `atlas-extra.js`;
-- remover ControlFinance do serviço dedicado após cobertura suficiente;
 - ampliar testes de autorização/ownership;
 - revisar segurança de sessão, convites e upload de vídeo;
 - tornar CORS e URL de convite configuráveis por ambiente.
