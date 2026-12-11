@@ -45,7 +45,9 @@ test('catalog seeding writes only shared rows and does not overwrite existing me
   for (const call of calls.slice(1)) {
     assert.match(call.sql, /VALUES \(\$1, NULL/)
     assert.match(call.sql, /ON CONFLICT \(id\) DO UPDATE/)
-    assert.equal(call.params.length, 12)
+    assert.equal(call.params.length, 13)
+    assert.deepEqual(JSON.parse(call.params[12]), exerciseCatalog.find(ex => ex.id === call.params[0]).imageVariants || {})
+    assert.ok(call.sql.includes('EXCLUDED.image_variants || atlas_exercises.image_variants'))
     assert.match(call.sql, /COALESCE\(atlas_exercises.video_url/)
   }
 })
