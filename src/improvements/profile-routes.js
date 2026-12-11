@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { cleanText } from './shared.js'
+import { normalizeVisualGender } from '../domain/visual-profile.js'
 
 async function profilesFor(pool, userId, fallbackRole) {
   await pool.query(
@@ -20,7 +21,7 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
     try {
       const profiles = await profilesFor(pool, req.atlasUser.id, req.atlasUser.role)
       const { rows } = await pool.query(
-        `SELECT avatar_url AS "avatarUrl", trainer_public AS "trainerPublic"
+        `SELECT avatar_url AS "avatarUrl", trainer_public AS "trainerPublic", visual_gender AS "visualGender"
          FROM atlas_users WHERE id = $1`,
         [req.atlasUser.id]
       )
@@ -29,6 +30,7 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
           ...req.atlasUser,
           avatarUrl: rows[0]?.avatarUrl || null,
           trainerPublic: Boolean(rows[0]?.trainerPublic),
+          visualGender: rows[0]?.visualGender || 'neutral',
           profiles,
         },
       })
@@ -47,27 +49,33 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
         ? undefined
         : Boolean(req.body.trainerPublic)
 
+      const visualGender = req.body?.visualGender === undefined ? undefined : normalizeVisualGender(req.body.visualGender)
+
       const { rows: currentRows } = await pool.query(
-        'SELECT avatar_url, trainer_public FROM atlas_users WHERE id = $1',
+        'SELECT avatar_url, trainer_public, visual_gender FROM atlas_users WHERE id = $1',
         [req.atlasUser.id]
       )
       const current = currentRows[0] || {}
       const { rows } = await pool.query(
         `UPDATE atlas_users
-         SET name = $2, avatar_url = $3, trainer_public = $4
+         SET name = $2, avatar_url = $3, trainer_public = $4, visual_gender = COALESCE($5, visual_gender)
          WHERE id = $1
          RETURNING id, name, email, avatar_url AS "avatarUrl",
-                   trainer_public AS "trainerPublic"`,
+                   trainer_public AS "trainerPublic", visual_gender AS "visualGender"`,
         [
           req.atlasUser.id,
           name,
           avatarUrl === undefined ? current.avatar_url : avatarUrl,
           trainerPublic === undefined ? current.trainer_public : trainerPublic,
+          visualGender ?? null,
         ]
       )
       const profiles = await profilesFor(pool, req.atlasUser.id, req.atlasUser.role)
       res.json({ user: { ...rows[0], role: req.atlasUser.role, profiles } })
-    } catch (error) { next(error) }
+    } catch (error) {
+      if(error.statusCode===400)return res.status(400).json({error:error.message})
+      next(error)
+    }
   })
 
   app.get('/atlas-api/trainers/public', atlasRequireAuth, atlasRole('student'), async (req, res, next) => {

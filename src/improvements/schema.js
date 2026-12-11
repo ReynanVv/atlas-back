@@ -9,7 +9,8 @@ export async function ensureAtlasImprovementsSchema(pool) {
   await ensureProgressRecordsSchema(pool)
   await pool.query(`
     ALTER TABLE atlas_users
-      ADD COLUMN IF NOT EXISTS trainer_public BOOLEAN NOT NULL DEFAULT FALSE;
+      ADD COLUMN IF NOT EXISTS trainer_public BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS visual_gender TEXT NOT NULL DEFAULT 'neutral' CHECK (visual_gender IN ('neutral','female','male'));
 
     CREATE TABLE IF NOT EXISTS atlas_workout_prescriptions (
       id UUID PRIMARY KEY,

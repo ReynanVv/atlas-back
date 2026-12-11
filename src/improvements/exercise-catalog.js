@@ -60,22 +60,24 @@ export async function ensureExerciseCatalog(pool) {
       ADD COLUMN IF NOT EXISTS primary_muscles TEXT[] NOT NULL DEFAULT '{}',
       ADD COLUMN IF NOT EXISTS secondary_muscles TEXT[] NOT NULL DEFAULT '{}',
       ADD COLUMN IF NOT EXISTS image_url TEXT,
-      ADD COLUMN IF NOT EXISTS image_end_url TEXT;
+      ADD COLUMN IF NOT EXISTS image_end_url TEXT,
+      ADD COLUMN IF NOT EXISTS image_variants JSONB NOT NULL DEFAULT '{}'::jsonb;
   `)
   for (const ex of exerciseCatalog) {
     await pool.query(
       `INSERT INTO atlas_exercises
         (id, owner_id, catalog_slug, name, category, equipment, muscle_groups,
-         primary_muscles, secondary_muscles, description, image_url, image_end_url, video_url)
-       VALUES ($1, NULL, $2, $3, $4, $5, $6::text[], $7::text[], $8::text[], $9, $10, $11, $12)
+         primary_muscles, secondary_muscles, description, image_url, image_end_url, video_url, image_variants)
+       VALUES ($1, NULL, $2, $3, $4, $5, $6::text[], $7::text[], $8::text[], $9, $10, $11, $12, $13::jsonb)
        ON CONFLICT (id) DO UPDATE SET
          image_url = COALESCE(atlas_exercises.image_url, EXCLUDED.image_url),
          image_end_url = COALESCE(atlas_exercises.image_end_url, EXCLUDED.image_end_url),
-         video_url = COALESCE(atlas_exercises.video_url, EXCLUDED.video_url)
+         video_url = COALESCE(atlas_exercises.video_url, EXCLUDED.video_url),
+         image_variants = EXCLUDED.image_variants || atlas_exercises.image_variants
        WHERE atlas_exercises.owner_id IS NULL AND atlas_exercises.catalog_slug = EXCLUDED.catalog_slug`,
       [ex.id, ex.slug, ex.name, ex.category, ex.equipment,
         [...new Set([...ex.primaryMuscles, ...ex.secondaryMuscles])],
-        ex.primaryMuscles, ex.secondaryMuscles, ex.description, ex.imageUrl, ex.imageEndUrl, ex.videoUrl]
+        ex.primaryMuscles, ex.secondaryMuscles, ex.description, ex.imageUrl, ex.imageEndUrl, ex.videoUrl, JSON.stringify(ex.imageVariants || {})]
     )
   }
 }

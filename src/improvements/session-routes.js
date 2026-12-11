@@ -89,8 +89,11 @@ export function registerSessionRoutes({ app, pool, atlasRequireAuth, atlasRole }
                   LIMIT 1
                 ) AS "lastWeight",
                 e.rest_seconds AS "restSeconds", e.notes,
-                e.video_url AS "videoUrl", e.position
+                e.video_url AS "videoUrl", e.position,
+                c.image_url AS "imageUrl", c.image_end_url AS "imageEndUrl", c.image_variants AS "imageVariants"
          FROM atlas_workout_exercises e
+         JOIN atlas_workouts w ON w.id=e.workout_id AND w.student_id=$3
+         LEFT JOIN atlas_exercises c ON c.id=e.exercise_id AND (c.owner_id IS NULL OR c.owner_id=w.trainer_id)
          WHERE e.workout_id = $1 AND e.prescription_id = $2
          ORDER BY e.position`,
         [sessions[0].workoutId, sessions[0].prescriptionId, req.atlasUser.id]

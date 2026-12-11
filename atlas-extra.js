@@ -342,7 +342,7 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
   app.get('/atlas-api/trainer/students', atlasRequireAuth, atlasRole('trainer'), async (req, res, next) => {
     try {
       const { rows } = await pool.query(
-        `SELECT u.id, u.name, u.email, u.avatar_url AS "avatarUrl",
+        `SELECT u.id, u.name, u.email, u.avatar_url AS "avatarUrl", u.visual_gender AS "visualGender",
                 COALESCE(array_agg(a.day_of_week ORDER BY a.day_of_week)
                   FILTER (WHERE a.day_of_week IS NOT NULL), '{}') AS availability,
                 COUNT(DISTINCT w.id)::int AS "workoutCount"
@@ -351,7 +351,7 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
          LEFT JOIN atlas_availability a ON a.student_id = u.id
          LEFT JOIN atlas_workouts w ON w.student_id = u.id AND w.trainer_id = ts.trainer_id
          WHERE ts.trainer_id = $1
-         GROUP BY u.id, u.name, u.email, u.avatar_url
+         GROUP BY u.id, u.name, u.email, u.avatar_url, u.visual_gender
          ORDER BY u.name`,
         [req.atlasUser.id]
       );
@@ -445,7 +445,7 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
       const { rows } = await pool.query(
         `SELECT e.id, e.name, e.category, e.muscle_groups AS "muscleGroups",
                 e.description, e.video_url AS "videoUrl",
-                e.image_url AS "imageUrl", e.image_end_url AS "imageEndUrl", e.equipment,
+                e.image_url AS "imageUrl", e.image_end_url AS "imageEndUrl", e.image_variants AS "imageVariants", e.equipment,
                 e.primary_muscles AS "primaryMuscles", e.secondary_muscles AS "secondaryMuscles",
                 CASE WHEN e.owner_id IS NULL THEN 'atlas' ELSE 'personal' END AS source,
                 (e.video_data IS NOT NULL) AS "hasUploadedVideo",
