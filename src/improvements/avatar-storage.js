@@ -58,3 +58,29 @@ export function registerAvatarRoute({app,pool,atlasRequireAuth}) {
     }catch(error){next(error)}
   })
 }
+
+// Private assessment photos use a distinct object prefix and are streamed only after the
+// existing per-assessment ownership / explicit sharing check. No public URL is issued.
+export async function storeProgressPhoto(buffer,mime){
+  if(!storageConfigured())throw routeError(503,'Armazenamento de fotos indisponível.')
+  if(!Buffer.isBuffer(buffer)||buffer.length>2*1024*1024||!['image/jpeg','image/png','image/webp'].includes(mime))throw routeError(400,'Foto inválida.')
+  const key='progress-photos/'+crypto.randomUUID()
+  const {client,PutObjectCommand,bucket}=await storage()
+  await client.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:buffer,ContentType:mime,CacheControl:'private, no-store'}),{abortSignal:AbortSignal.timeout(10000)})
+  return key
+}
+function isProgressPhotoKey(key){return typeof key==='string'&&key.startsWith('progress-photos/')&&keyPattern.test(key.slice(16))}
+export async function readProgressPhoto(key,mime){
+  if(!isProgressPhotoKey(key)||!storageConfigured())throw routeError(503,'Foto indisponível.')
+  const {client,GetObjectCommand,bucket}=await storage()
+  const r=await client.send(new GetObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(10000)})
+  if(r.ContentType!==mime||!r.ContentLength||r.ContentLength>2*1024*1024)throw routeError(503,'Foto indisponível.')
+  const bytes=await r.Body.transformToByteArray()
+  if(bytes.length>2*1024*1024)throw routeError(503,'Foto indisponível.')
+  return Buffer.from(bytes)
+}
+export async function removeProgressPhoto(key){
+  if(!isProgressPhotoKey(key)||!storageConfigured())return
+  const {client,DeleteObjectCommand,bucket}=await storage()
+  await client.send(new DeleteObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(10000)})
+}

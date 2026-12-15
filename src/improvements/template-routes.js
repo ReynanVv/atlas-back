@@ -1,3 +1,4 @@
+import {paginationOffset,pageRows} from './pagination.js'
 import { assertExerciseAccess } from './access.js'
 import crypto from 'node:crypto'
 import { boundedList, cleanText, normalizeExercise } from './shared.js'
@@ -27,20 +28,16 @@ async function templatePayload(pool, template) {
     [template.id]
   )
 
-  const result = []
-  for (const prescription of prescriptions) {
-    const { rows: exercises } = await pool.query(
-      `SELECT id, exercise_id AS "exerciseId", name, sets, reps,
-              suggested_weight::float8 AS "suggestedWeight",
-              rest_seconds AS "restSeconds", video_url AS "videoUrl",
-              notes, position
-       FROM atlas_template_exercises
-       WHERE template_id = $1 AND prescription_id = $2
-       ORDER BY position`,
-      [template.id, prescription.id]
-    )
-    result.push({ ...prescription, scheduledDays: prescription.scheduledDays || [], exercises })
+  const {rows: exerciseRows}=await pool.query(
+    `SELECT prescription_id AS "prescriptionId",id,exercise_id AS "exerciseId",name,sets,reps,
+      suggested_weight::float8 AS "suggestedWeight",rest_seconds AS "restSeconds",video_url AS "videoUrl",notes,position
+     FROM atlas_template_exercises WHERE template_id=$1 ORDER BY position`,[template.id])
+  const grouped=new Map()
+  for(const {prescriptionId,...exercise} of exerciseRows){
+    if(!grouped.has(prescriptionId))grouped.set(prescriptionId,[])
+    grouped.get(prescriptionId).push(exercise)
   }
+  const result=prescriptions.map(p=>({...p,scheduledDays:p.scheduledDays||[],exercises:grouped.get(p.id)||[]}))
 
   const legacy = result[0] || null
   return {
@@ -103,15 +100,16 @@ function normalizeTemplateBody(body) {
 export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole }) {
   app.get('/atlas-api/templates', atlasRequireAuth, atlasRole('trainer'), async (req, res, next) => {
     try {
+      const offset=paginationOffset(req.query?.offset)
       const { rows } = await pool.query(
         `SELECT *
          FROM atlas_workout_templates
          WHERE trainer_id = $1
-         ORDER BY updated_at DESC, created_at DESC`,
-        [req.atlasUser.id]
+         ORDER BY updated_at DESC, created_at DESC, id LIMIT 26 OFFSET $2`,
+        [req.atlasUser.id,offset]
       )
       const result = []
-      for (const template of rows) result.push(await templatePayload(pool, template))
+      for (const template of pageRows(res,rows,offset,25)) result.push(await templatePayload(pool, template))
       res.json(result)
     } catch (error) { next(error) }
   })

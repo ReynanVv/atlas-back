@@ -13,3 +13,11 @@ test('registration code digest is bound to email and consumed atomically',async(
   assert.equal(await consumeRegistrationCode(db,'a@example.com','12345678','secret'),true)
   assert.equal(await consumeRegistrationCode(db,'a@example.com','invalid','secret'),false)
 })
+
+import {paginationOffset,pageRows} from '../src/improvements/pagination.js'
+test('paginated lists bound responses and advertise the next offset',()=>{
+  const headers={}
+  assert.deepEqual(pageRows({setHeader:(k,v)=>headers[k]=v},[1,2,3],0,2),[1,2])
+  assert.equal(headers['X-Atlas-Next-Offset'],'2')
+  assert.equal(paginationOffset('-5'),0)
+})

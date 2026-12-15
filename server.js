@@ -62,6 +62,7 @@ app.use('/atlas-api', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Expose-Headers','X-Atlas-Next-Offset');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   }
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -1129,7 +1130,16 @@ app.post('/atlas-api/auth/login', authLimit, asyncRoute(async (req, res) => {
   }
 
   clearLoginFailures(req, email);
-  const token = await atlasCreateSession(user.id, user.role);
+  const token=crypto.randomBytes(32).toString('hex');
+  // Lock against concurrent password reset so old credentials cannot mint a fresh session.
+  const issued=await inTransaction(pool,async client=>{
+    const {rows}=await client.query('SELECT password_hash,google_sub FROM atlas_users WHERE id=$1 FOR UPDATE',[user.id]);
+    if(!rows[0]||rows[0].google_sub||rows[0].password_hash!==user.password_hash)return false;
+    await client.query(`INSERT INTO atlas_sessions(id,user_id,token_hash,active_role,expires_at,auth_method)
+      VALUES($1,$2,$3,$4,NOW()+INTERVAL '12 hours','password')`,[crypto.randomUUID(),user.id,atlasTokenHash(token),user.role]);
+    return true;
+  });
+  if(!issued)return res.status(401).json({error:'E-mail ou senha incorretos.'});
 
   res.json({
     token,

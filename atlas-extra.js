@@ -1,3 +1,4 @@
+import {paginationOffset,pageRows} from './src/improvements/pagination.js';
 import { normalizeExerciseVideo, withExerciseVideoQuota, isAllowedVideo } from './src/improvements/exercise-video.js';
 import crypto from 'node:crypto';
 import { isWorkoutEditable, statusForWorkout, workoutDays } from './src/domain/workouts.js';
@@ -433,6 +434,7 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
 
   app.get('/atlas-api/exercises', atlasRequireAuth, atlasRole('trainer'), async (req, res, next) => {
     try {
+      const offset=paginationOffset(req.query.offset);
       const params = [req.atlasUser.id];
       const where = ['(e.owner_id IS NULL OR e.owner_id = $1)'];
       const filters = {
@@ -453,6 +455,7 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
         params.push(`%${filters.muscle}%`);
         where.push('EXISTS (SELECT 1 FROM unnest(e.muscle_groups) AS mg WHERE mg ILIKE $' + params.length + ')');
       }
+      params.push(offset);
       const { rows } = await pool.query(
         `SELECT e.id, e.name, e.category, e.muscle_groups AS "muscleGroups",
                 e.description, e.video_url AS "videoUrl",
@@ -464,10 +467,10 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
                 e.owner_id AS "ownerId", e.created_at AS "createdAt"
          FROM atlas_exercises e
          WHERE ${where.join(' AND ')}
-         ORDER BY e.name`,
+         ORDER BY e.name, e.id LIMIT 101 OFFSET $${params.length}`,
         params
       );
-      res.json(rows);
+      res.json(pageRows(res,rows,offset,100));
     } catch (error) { next(error); }
   });
 

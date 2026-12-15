@@ -1,3 +1,4 @@
+import {paginationOffset,pageRows} from './pagination.js'
 import { assertExerciseAccess, assertTemplateAccess, inTransaction, routeError } from './access.js'
 import crypto from 'node:crypto'
 import { isWorkoutEditable } from '../domain/workouts.js'
@@ -81,6 +82,7 @@ function sendRouteError(res, next, error) {
 export function registerWorkoutRoutes({ app, pool, atlasRequireAuth, atlasRole }) {
   app.get('/atlas-api/workouts', atlasRequireAuth, async (req, res, next) => {
     try {
+      const offset=paginationOffset(req.query?.offset)
       const ownerColumn = req.atlasUser.role === 'trainer' ? 'w.trainer_id' : 'w.student_id'
       const { rows: workouts } = await pool.query(
         `SELECT w.*, t.name AS trainer_name, t.avatar_url AS trainer_avatar_url,
@@ -89,11 +91,11 @@ export function registerWorkoutRoutes({ app, pool, atlasRequireAuth, atlasRole }
          JOIN atlas_users t ON t.id = w.trainer_id
          JOIN atlas_users s ON s.id = w.student_id
          WHERE ${ownerColumn} = $1
-         ORDER BY w.created_at DESC`,
-        [req.atlasUser.id]
+         ORDER BY w.created_at DESC, w.id LIMIT 26 OFFSET $2`,
+        [req.atlasUser.id,offset]
       )
       const result = []
-      for (const workout of workouts) result.push(await loadWorkoutPayload(pool, workout))
+      for (const workout of pageRows(res,workouts,offset,25)) result.push(await loadWorkoutPayload(pool, workout))
       res.json(result)
     } catch (error) { next(error) }
   })

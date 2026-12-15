@@ -1,4 +1,6 @@
 import crypto from 'node:crypto'
+import {storeProgressPhoto,readProgressPhoto,removeProgressPhoto} from './avatar-storage.js'
+import {inTransaction} from './access.js'
 import { normalizeAssessment,normalizeMedia,normalizeGoal,optionalUuid,MEASURES } from './progress-input.js'
 
 const linkedSql='SELECT 1 FROM atlas_trainer_students WHERE trainer_id=$1 AND student_id=$2'
@@ -26,7 +28,7 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
     }catch(e){next(e)}
   })
   app.post('/atlas-api/progress/assessments',atlasRequireAuth,student,async(req,res,next)=>{
-    let client
+    let client, storedKey, commitStarted=false
     try{
       const a=normalizeAssessment(req.body)
       const media=[normalizeMedia(req.body?.photo,'photo'),normalizeMedia(req.body?.video,'video')].filter(Boolean)
@@ -37,7 +39,7 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
       if(a.trainerId&&!await linked(client,a.trainerId,req.atlasUser.id)){
         await client.query('ROLLBACK');return notLinked(res)
       }
-      const quota=(await client.query(`SELECT COUNT(DISTINCT a.id)::int AS entries,COALESCE(SUM(octet_length(m.content)),0)::float8 AS bytes
+      const quota=(await client.query(`SELECT COUNT(DISTINCT a.id)::int AS entries,COALESCE(SUM(COALESCE(m.object_bytes,octet_length(m.content))),0)::float8 AS bytes
         FROM atlas_progress_assessments a LEFT JOIN atlas_progress_media m ON m.assessment_id=a.id WHERE a.student_id=$1`,[req.atlasUser.id])).rows[0]
       if(quota.entries>=180||quota.bytes+media.reduce((n,m)=>n+m.buffer.length,0)>30*1024*1024){
         await client.query('ROLLBACK');return res.status(400).json({error:'Limite de registros ou arquivos atingido. Remova registros antigos para liberar espaço.'})
@@ -45,10 +47,16 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
       const id=crypto.randomUUID()
       await client.query(`INSERT INTO atlas_progress_assessments(id,student_id,shared_trainer_id,measured_on,weight,waist,hips,chest,arm,thigh,notes)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,[id,req.atlasUser.id,a.trainerId,a.measuredOn,...MEASURES.map(k=>a[k]),a.notes])
-      for(const m of media)await client.query('INSERT INTO atlas_progress_media(assessment_id,kind,mime,content) VALUES($1,$2,$3,$4)',[id,m.kind,m.mime,m.buffer])
+      for(const m of media){
+        if(m.kind==='photo'){
+          storedKey=await storeProgressPhoto(m.buffer,m.mime)
+          await client.query('INSERT INTO atlas_progress_media(assessment_id,kind,mime,content,object_key,object_bytes) VALUES($1,$2,$3,$4,$5,$6)',[id,m.kind,m.mime,Buffer.alloc(0),storedKey,m.buffer.length])
+        }else await client.query('INSERT INTO atlas_progress_media(assessment_id,kind,mime,content) VALUES($1,$2,$3,$4)',[id,m.kind,m.mime,m.buffer])
+      }
+      commitStarted=true
       await client.query('COMMIT')
       res.status(201).json({id})
-    }catch(e){if(client)await client.query('ROLLBACK').catch(()=>{});fail(e,res,next)}finally{client?.release()}
+    }catch(e){if(client)await client.query('ROLLBACK').catch(()=>{});if(storedKey&&!commitStarted)await removeProgressPhoto(storedKey).catch(()=>{});fail(e,res,next)}finally{client?.release()}
   })
   app.patch('/atlas-api/progress/assessments/:id/share',atlasRequireAuth,student,async(req,res,next)=>{
     try{
@@ -62,15 +70,22 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
   })
   app.delete('/atlas-api/progress/assessments/:id',atlasRequireAuth,student,async(req,res,next)=>{
     try{
-      const result=await pool.query('DELETE FROM atlas_progress_assessments WHERE id=$1 AND student_id=$2',[req.params.id,req.atlasUser.id])
-      if(!result.rowCount)return res.status(404).json({error:'Registro não encontrado.'})
+      const keys=await inTransaction(pool,async client=>{
+        const own=await client.query('SELECT id FROM atlas_progress_assessments WHERE id=$1 AND student_id=$2 FOR UPDATE',[req.params.id,req.atlasUser.id])
+        if(!own.rowCount)return null
+        const {rows}=await client.query('SELECT object_key FROM atlas_progress_media WHERE assessment_id=$1 AND object_key IS NOT NULL',[req.params.id])
+        await client.query('DELETE FROM atlas_progress_assessments WHERE id=$1 AND student_id=$2',[req.params.id,req.atlasUser.id])
+        return rows.map(row=>row.object_key)
+      })
+      if(!keys)return res.status(404).json({error:'Registro não encontrado.'})
+      for(const key of keys)await removeProgressPhoto(key).catch(()=>{})
       res.status(204).end()
     }catch(e){next(e)}
   })
   app.get('/atlas-api/progress/assessments/:id/media/:kind',atlasRequireAuth,async(req,res,next)=>{
     try{
       if(!['photo','video'].includes(req.params.kind))return res.status(404).json({error:'Arquivo não encontrado.'})
-      const result=await pool.query(`SELECT m.mime,m.content FROM atlas_progress_media m JOIN atlas_progress_assessments a ON a.id=m.assessment_id
+      const result=await pool.query(`SELECT m.mime,m.content,m.object_key FROM atlas_progress_media m JOIN atlas_progress_assessments a ON a.id=m.assessment_id
         WHERE a.id=$1 AND m.kind=$2 AND (
           ($4='student' AND a.student_id=$3) OR ($4='trainer' AND a.shared_trainer_id=$3 AND EXISTS(
             SELECT 1 FROM atlas_trainer_students ts WHERE ts.student_id=a.student_id AND ts.trainer_id=$3)))`,
@@ -79,7 +94,7 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
       res.setHeader('Cache-Control','private, no-store')
       res.setHeader('Content-Type',result.rows[0].mime)
       res.setHeader('Content-Disposition','inline')
-      res.send(result.rows[0].content)
+      res.send(result.rows[0].object_key ? await readProgressPhoto(result.rows[0].object_key,result.rows[0].mime) : result.rows[0].content)
     }catch(e){next(e)}
   })
   app.get('/atlas-api/progress/goals',atlasRequireAuth,student,async(req,res,next)=>{

@@ -180,6 +180,7 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
       }
 
       await client.query('UPDATE atlas_progress_assessments SET shared_trainer_id=NULL WHERE student_id=$1 AND shared_trainer_id=$2',[req.params.id,req.atlasUser.id])
+      await client.query('UPDATE atlas_progress_goals SET trainer_id=NULL WHERE student_id=$1 AND created_by=$1 AND trainer_id=$2',[req.params.id,req.atlasUser.id])
       await client.query(
         `INSERT INTO atlas_notifications
           (id, user_id, type, title, body, reference_id, occurrence_key)
