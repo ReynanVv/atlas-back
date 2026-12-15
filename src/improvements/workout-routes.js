@@ -1,3 +1,4 @@
+import { assertExerciseAccess, assertTemplateAccess, inTransaction, routeError } from './access.js'
 import crypto from 'node:crypto'
 import { isWorkoutEditable } from '../domain/workouts.js'
 import { cleanText, normalizePrescription } from './shared.js'
@@ -105,14 +106,16 @@ export function registerWorkoutRoutes({ app, pool, atlasRequireAuth, atlasRole }
       const name = cleanText(req.body?.name, 'Nome do treino', true, 120)
       const description = cleanText(req.body?.description, 'Descrição', false, 2000)
       const notes = cleanText(req.body?.notes, 'Observações', false, 3000)
-      const prescriptions = await prescriptionsFromBody(pool, req.atlasUser.id, req.body)
-      await validateStudentAvailability(pool, req.atlasUser.id, studentId, prescriptions)
-      const legacy = workoutLegacyFields(prescriptions)
 
       const workoutId = crypto.randomUUID()
       const client = await pool.connect()
       try {
         await client.query('BEGIN')
+        await assertTemplateAccess(client, req.atlasUser.id, templateId)
+        const prescriptions = await prescriptionsFromBody(client, req.atlasUser.id, req.body)
+        const legacy = workoutLegacyFields(prescriptions)
+        await validateStudentAvailability(client, req.atlasUser.id, studentId, prescriptions)
+        await assertExerciseAccess(client, req.atlasUser.id, prescriptions)
         await client.query(
           `INSERT INTO atlas_workouts
             (id, trainer_id, student_id, name, model, description,
@@ -146,38 +149,36 @@ export function registerWorkoutRoutes({ app, pool, atlasRequireAuth, atlasRole }
 
   app.patch('/atlas-api/workouts/:id', atlasRequireAuth, atlasRole('trainer'), async (req, res, next) => {
     try {
-      const current = await loadOwnedWorkout(pool, req.params.id, req.atlasUser.id)
-      if (!current) return res.status(404).json({ error: 'Treino não encontrado.' })
+      const payload = await inTransaction(pool, async client => {
+        const current = await loadOwnedWorkout(client, req.params.id, req.atlasUser.id, true)
+        if (!current) throw routeError(404, 'Treino não encontrado.')
 
-      const sessionCount = await pool.query(
-        'SELECT COUNT(*)::int AS count FROM atlas_workout_sessions WHERE workout_id = $1',
-        [current.id]
-      )
-      if (!isWorkoutEditable(sessionCount.rows[0]?.count)) {
-        return res.status(409).json({
-          error: 'Este treino já foi iniciado e não pode mais ser editado. Isso preserva o histórico de execução do aluno.',
-        })
-      }
+        const sessionCount = await client.query(
+          'SELECT COUNT(*)::int AS count FROM atlas_workout_sessions WHERE workout_id = $1',
+          [current.id]
+        )
+        if (!isWorkoutEditable(sessionCount.rows[0]?.count)) {
+          throw routeError(409, 'Este treino já foi iniciado e não pode mais ser editado. Isso preserva o histórico de execução do aluno.')
+        }
 
-      const currentPayload = await loadWorkoutPayload(pool, current)
-      const studentId = req.body?.studentId == null ? current.student_id : String(req.body.studentId || '').trim()
-      const templateId = req.body?.templateId === undefined
-        ? current.template_id
-        : req.body.templateId ? String(req.body.templateId) : null
-      const name = req.body?.name == null ? current.name : cleanText(req.body.name, 'Nome do treino', true, 120)
-      const description = req.body?.description == null
-        ? (current.description || '')
-        : cleanText(req.body.description, 'Descrição', false, 2000)
-      const notes = req.body?.notes == null
-        ? (current.notes || '')
-        : cleanText(req.body.notes, 'Observações', false, 3000)
-      const prescriptions = await prescriptionsFromBody(pool, req.atlasUser.id, req.body, currentPayload)
-      await validateStudentAvailability(pool, req.atlasUser.id, studentId, prescriptions)
-      const legacy = workoutLegacyFields(prescriptions)
+        const currentPayload = await loadWorkoutPayload(client, current)
+        const studentId = req.body?.studentId == null ? current.student_id : String(req.body.studentId || '').trim()
+        const templateId = req.body?.templateId === undefined
+          ? current.template_id
+          : req.body.templateId ? String(req.body.templateId) : null
+        const name = req.body?.name == null ? current.name : cleanText(req.body.name, 'Nome do treino', true, 120)
+        const description = req.body?.description == null
+          ? (current.description || '')
+          : cleanText(req.body.description, 'Descrição', false, 2000)
+        const notes = req.body?.notes == null
+          ? (current.notes || '')
+          : cleanText(req.body.notes, 'Observações', false, 3000)
+        const prescriptions = await prescriptionsFromBody(client, req.atlasUser.id, req.body, currentPayload)
+        await validateStudentAvailability(client, req.atlasUser.id, studentId, prescriptions)
+        await assertTemplateAccess(client, req.atlasUser.id, templateId)
+        await assertExerciseAccess(client, req.atlasUser.id, prescriptions)
+        const legacy = workoutLegacyFields(prescriptions)
 
-      const client = await pool.connect()
-      try {
-        await client.query('BEGIN')
         await client.query(
           `UPDATE atlas_workouts
            SET student_id = $3, name = $4, model = 'CUSTOM', description = $5,
@@ -205,16 +206,10 @@ export function registerWorkoutRoutes({ app, pool, atlasRequireAuth, atlasRole }
             [crypto.randomUUID(), studentId, name, current.id]
           )
         }
-        await client.query('COMMIT')
-      } catch (error) {
-        await client.query('ROLLBACK')
-        throw error
-      } finally {
-        client.release()
-      }
-
-      const workout = await loadOwnedWorkout(pool, current.id, req.atlasUser.id)
-      res.json(await loadWorkoutPayload(pool, workout))
+        const workout = await loadOwnedWorkout(client, current.id, req.atlasUser.id)
+        return loadWorkoutPayload(client, workout)
+      })
+      res.json(payload)
     } catch (error) { sendRouteError(res, next, error) }
   })
 }

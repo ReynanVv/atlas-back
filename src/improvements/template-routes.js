@@ -1,3 +1,4 @@
+import { assertExerciseAccess } from './access.js'
 import crypto from 'node:crypto'
 import { cleanText, normalizeExercise } from './shared.js'
 
@@ -126,6 +127,7 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       const templateId = crypto.randomUUID()
 
       await client.query('BEGIN')
+      await assertExerciseAccess(client, req.atlasUser.id, prescriptions)
       await client.query(
         `INSERT INTO atlas_workout_templates
           (id, trainer_id, name, description, notes, estimated_minutes)
@@ -142,6 +144,7 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       res.status(201).json(await templatePayload(pool, rows[0]))
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
+      if (error.statusCode) return res.status(error.statusCode).json({ error: error.message })
       if (/obrigatório|Adicione pelo menos/i.test(error.message || '')) {
         return res.status(400).json({ error: error.message })
       }
@@ -154,14 +157,18 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
   app.patch('/atlas-api/templates/:id', atlasRequireAuth, atlasRole('trainer'), async (req, res, next) => {
     const client = await pool.connect()
     try {
-      const { rows: currentRows } = await pool.query(
-        'SELECT * FROM atlas_workout_templates WHERE id = $1 AND trainer_id = $2',
+      await client.query('BEGIN')
+      const { rows: currentRows } = await client.query(
+        'SELECT * FROM atlas_workout_templates WHERE id = $1 AND trainer_id = $2 FOR UPDATE',
         [req.params.id, req.atlasUser.id]
       )
       const current = currentRows[0]
-      if (!current) return res.status(404).json({ error: 'Template não encontrado.' })
+      if (!current) {
+        await client.query('ROLLBACK')
+        return res.status(404).json({ error: 'Template não encontrado.' })
+      }
 
-      const currentPayload = await templatePayload(pool, current)
+      const currentPayload = await templatePayload(client, current)
       const name = req.body?.name == null ? current.name : cleanText(req.body.name, 'Nome do template', true, 120)
       const description = req.body?.description == null
         ? current.description || ''
@@ -174,7 +181,7 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
         : normalizeTemplateBody(req.body)
       const estimatedMinutes = Math.max(0, ...prescriptions.map((item) => item.estimatedMinutes))
 
-      await client.query('BEGIN')
+      await assertExerciseAccess(client, req.atlasUser.id, prescriptions)
       await client.query(
         `UPDATE atlas_workout_templates
          SET name = $3, description = $4, notes = $5,
@@ -194,6 +201,7 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       res.json(await templatePayload(pool, rows[0]))
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
+      if (error.statusCode) return res.status(error.statusCode).json({ error: error.message })
       if (/obrigatório|Adicione pelo menos/i.test(error.message || '')) {
         return res.status(400).json({ error: error.message })
       }

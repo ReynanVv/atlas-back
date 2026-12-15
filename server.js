@@ -4,10 +4,13 @@ import { promisify } from 'node:util';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import pg from 'pg';
+import { databaseConfig } from './src/database-config.js';
 import { ensureAtlasExtraSchema, registerAtlasExtraRoutes } from './atlas-extra.js';
 import { ensureAtlasImprovementsSchema, registerAtlasImprovementRoutes } from './src/improvements/index.js';
 import { createTrainerStudentLink } from './src/improvements/link-notifications.js';
 import { atlasAllowedOrigins, isDemoEnabled, isProductionRuntime, requireSessionSecret, resolveInviteBaseUrl } from './src/security.js';
+import { lockInvitationByToken, validateInvitation, consumeInvitation } from './src/auth/invitations.js';
+import { inTransaction, routeError } from './src/improvements/access.js';
 import { ensureGoogleAuthSchema, registerGoogleAuthRoutes } from './src/auth/google-routes.js';
 
 const { Pool } = pg;
@@ -21,10 +24,7 @@ const SESSION_SECRET = requireSessionSecret(process.env.SESSION_SECRET, process.
 
 if (!DATABASE_URL) throw new Error('DATABASE_URL não configurada.');
 
-const pool = new Pool({
-  connectionString: DATABASE_URL,
-  ssl: DATABASE_URL.includes('render.com') ? { rejectUnauthorized: false } : false,
-});
+const pool = new Pool(databaseConfig(DATABASE_URL));
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -44,8 +44,6 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '12mb' }));
-app.use(express.urlencoded({ extended: false, limit: '32kb' }));
 app.use(cookieParser(SESSION_SECRET));
 app.use(express.static('public'));
 
@@ -69,6 +67,7 @@ const monthRegex = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const rateLimitStores = new Map();
 const loginFailures = new Map();
+const MAX_RATE_BUCKETS = 50_000;
 
 function clientIp(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
@@ -87,6 +86,7 @@ function rateLimit({
     const current = rateLimitStores.get(bucketKey);
 
     if (!current || now >= current.resetAt) {
+      if (!current && rateLimitStores.size >= MAX_RATE_BUCKETS) return res.status(429).json({ error: message });
       rateLimitStores.set(bucketKey, { count: 1, resetAt: now + windowMs });
       return next();
     }
@@ -137,6 +137,10 @@ function checkLoginBlock(req, res, usernameKey) {
   const entry = loginFailures.get(key);
   const now = Date.now();
 
+  if (!entry && loginFailures.size >= MAX_RATE_BUCKETS) {
+    res.status(429).json({ error: 'Muitas tentativas. Tente novamente mais tarde.' });
+    return false;
+  }
   if (!entry) return true;
 
   if (entry.blockedUntil && entry.blockedUntil > now) {
@@ -162,6 +166,7 @@ function recordLoginFailure(req, usernameKey) {
   const entry = loginFailures.get(key);
 
   if (!entry || now - entry.firstFailureAt > 15 * 60 * 1000) {
+    if (!entry && loginFailures.size >= MAX_RATE_BUCKETS) return;
     loginFailures.set(key, { count: 1, firstFailureAt: now, blockedUntil: 0 });
     return;
   }
@@ -188,7 +193,7 @@ setInterval(() => {
     const expiredBlock = value.blockedUntil && now >= value.blockedUntil;
     if (oldFailure || expiredBlock) loginFailures.delete(key);
   }
-}, 10 * 60 * 1000).unref();
+}, 60 * 1000).unref();
 
 function money(value, fieldName = 'valor') {
   if (typeof value === 'number') {
@@ -335,6 +340,8 @@ async function ensureSchema() {
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api', globalApiLimit);
 app.use('/atlas-api', atlasApiLimit);
+app.use(express.json({ limit: '12mb' }));
+app.use(express.urlencoded({ extended: false, limit: '32kb' }));
 
 app.get('/api/auth/status', asyncRoute(async (req, res) => {
   const userId = signedInUserId(req);
@@ -1042,38 +1049,22 @@ app.post('/atlas-api/auth/register', authLimit, registerLimit, asyncRoute(async 
 
   let invitation = null;
   let role = requestedRole;
-  if (inviteToken) {
-    const inviteHash = atlasInviteHash(inviteToken);
-    const { rows } = await pool.query(
-      `SELECT id, trainer_id, student_email, accepted_at, expires_at
-       FROM atlas_invitations
-       WHERE token_hash = $1`,
-      [inviteHash]
-    );
-    invitation = rows[0];
-    if (!invitation) return res.status(404).json({ error: 'Convite inválido.' });
-    if (invitation.accepted_at) return res.status(409).json({ error: 'Este convite já foi aceito.' });
-    if (invitation.expires_at && new Date(invitation.expires_at) < new Date()) {
-      return res.status(410).json({ error: 'Este convite expirou. Solicite um novo link ao treinador.' });
-    }
-    role = 'student';
-  }
-
   const userId = crypto.randomUUID();
   const passwordHash = await hashPassword(password);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    if (inviteToken) {
+      invitation = await lockInvitationByToken(client, atlasInviteHash(inviteToken));
+      role = 'student';
+    }
     await client.query(
       'INSERT INTO atlas_users (id, name, email, role, password_hash) VALUES ($1, $2, $3, $4, $5)',
       [userId, name, email, role, passwordHash]
     );
 
     if (invitation) {
-      await client.query(
-        'UPDATE atlas_invitations SET accepted_at = NOW(), student_email = $2 WHERE id = $1',
-        [invitation.id, email]
-      );
+      await consumeInvitation(client, invitation.id, email);
       await createTrainerStudentLink(client, {
         trainerId: invitation.trainer_id,
         studentId: userId,
@@ -1179,60 +1170,27 @@ app.post('/atlas-api/invitations/accept-token', atlasRequireAuth, asyncRoute(asy
   const rawToken = String(req.body?.token || '').trim();
   if (!rawToken) return res.status(400).json({ error: 'Token de convite ausente.' });
 
-  const inviteHash = atlasInviteHash(rawToken);
-  const { rows } = await pool.query(
-    `SELECT id, trainer_id, accepted_at, expires_at
-     FROM atlas_invitations
-     WHERE token_hash = $1`,
-    [inviteHash]
-  );
-  const invitation = rows[0];
-  if (!invitation) return res.status(404).json({ error: 'Convite inválido.' });
-  if (invitation.accepted_at) return res.status(409).json({ error: 'Este convite já foi aceito.' });
-  if (invitation.expires_at && new Date(invitation.expires_at) < new Date()) {
-    return res.status(410).json({ error: 'Este convite expirou. Solicite um novo link ao treinador.' });
-  }
-
-  await pool.query(
-    `INSERT INTO atlas_user_profiles (id, user_id, profile)
-     VALUES ($1, $2, 'student')
-     ON CONFLICT (user_id, profile) DO NOTHING`,
-    [crypto.randomUUID(), req.atlasUser.id]
-  );
-  await pool.query(
-    'UPDATE atlas_sessions SET active_role = $2 WHERE token_hash = $1',
-    [req.atlasTokenHash, 'student']
-  );
-
-  const alreadyLinked = await pool.query(
-    'SELECT 1 FROM atlas_trainer_students WHERE trainer_id = $1 AND student_id = $2',
-    [invitation.trainer_id, req.atlasUser.id]
-  );
-  if (alreadyLinked.rowCount) {
-    return res.status(409).json({ error: 'Você já está vinculado a este treinador.' });
-  }
-
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      'UPDATE atlas_invitations SET accepted_at = NOW(), student_email = $2 WHERE id = $1',
-      [invitation.id, req.atlasUser.email]
+  const invitation = await inTransaction(pool, async client => {
+    const invite = await lockInvitationByToken(client, atlasInviteHash(rawToken));
+    if (invite.trainer_id === req.atlasUser.id) throw routeError(400, 'Você não pode aceitar o próprio convite.');
+    const alreadyLinked = await client.query(
+      'SELECT 1 FROM atlas_trainer_students WHERE trainer_id = $1 AND student_id = $2',
+      [invite.trainer_id, req.atlasUser.id]
     );
-    await createTrainerStudentLink(client, {
-      trainerId: invitation.trainer_id,
-      studentId: req.atlasUser.id,
-      studentName: req.atlasUser.name,
-      source: 'invite',
+    if (alreadyLinked.rowCount) throw routeError(409, 'Você já está vinculado a este treinador.');
+    await client.query(
+      `INSERT INTO atlas_user_profiles (id, user_id, profile) VALUES ($1, $2, 'student')
+       ON CONFLICT (user_id, profile) DO NOTHING`,
+      [crypto.randomUUID(), req.atlasUser.id]
+    );
+    await client.query('UPDATE atlas_sessions SET active_role = $2 WHERE token_hash = $1', [req.atlasTokenHash, 'student']);
+    await consumeInvitation(client, invite.id, req.atlasUser.email);
+    const result = await createTrainerStudentLink(client, {
+      trainerId: invite.trainer_id, studentId: req.atlasUser.id, studentName: req.atlasUser.name, source: 'invite',
     });
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-
+    if (!result.created) throw routeError(409, 'Você já está vinculado a este treinador.');
+    return invite;
+  });
   res.json({ id: invitation.id, status: 'Accepted' });
 }));
 
@@ -1284,25 +1242,24 @@ app.post('/atlas-api/invitations', atlasRequireAuth, atlasRole('trainer'), async
 }));
 
 app.post('/atlas-api/invitations/:id/accept', atlasRequireAuth, atlasRole('student'), asyncRoute(async (req, res) => {
-  const { rows } = await pool.query(
-    `SELECT id, trainer_id, student_email, accepted_at
-     FROM atlas_invitations
-     WHERE id = $1 AND student_email = $2`,
-    [req.params.id, req.atlasUser.email]
-  );
-  const invitation = rows[0];
-  if (!invitation) return res.status(404).json({ error: 'Convite não encontrado.' });
-
-  if (!invitation.accepted_at) {
-    await pool.query('UPDATE atlas_invitations SET accepted_at = NOW() WHERE id = $1', [invitation.id]);
-    await createTrainerStudentLink(pool, {
-      trainerId: invitation.trainer_id,
-      studentId: req.atlasUser.id,
-      studentName: req.atlasUser.name,
-      source: 'invite',
+  const invitation = await inTransaction(pool, async client => {
+    const { rows } = await client.query(
+      `SELECT id, trainer_id, student_email, accepted_at, expires_at, token_hash
+       FROM atlas_invitations WHERE id = $1 AND student_email = $2 FOR UPDATE`,
+      [req.params.id, req.atlasUser.email]
+    );
+    const invite = rows[0];
+    if (!invite) throw routeError(404, 'Convite não encontrado.');
+    if (invite.accepted_at) return invite;
+    if (invite.token_hash) throw routeError(400, 'Utilize o link de convite.');
+    validateInvitation(invite);
+    if (invite.trainer_id === req.atlasUser.id) throw routeError(400, 'Você não pode aceitar o próprio convite.');
+    await consumeInvitation(client, invite.id, req.atlasUser.email);
+    await createTrainerStudentLink(client, {
+      trainerId: invite.trainer_id, studentId: req.atlasUser.id, studentName: req.atlasUser.name, source: 'invite',
     });
-  }
-
+    return invite;
+  });
   res.json({ id: invitation.id, status: 'Accepted' });
 }));
 
@@ -2037,6 +1994,9 @@ app.get('*', (_req, res) => {
 });
 
 app.use((error, _req, res, _next) => {
+  if (error?.atlasSafeError && [400, 403, 404, 409, 410, 429].includes(error.statusCode)) {
+    return res.status(error.statusCode).json({ error: error.message });
+  }
   console.error(error);
   const isUserError = error instanceof Error && /inválid|obrigat|longo|Dia deve|Mês inválido|senha|usuário/i.test(error.message);
   res.status(isUserError ? 400 : 500).json({ error: isUserError ? error.message : 'Erro interno do servidor.' });

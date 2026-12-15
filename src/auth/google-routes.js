@@ -1,3 +1,4 @@
+import { consumeInvitation } from './invitations.js'
 import crypto from 'node:crypto'
 import { createGoogleAccessTokenVerifier, createGoogleTokenVerifier, googleClientIds } from './google-token.js'
 
@@ -153,10 +154,7 @@ export function registerGoogleAuthRoutes({
             : profiles
 
           if (invitation) {
-            await client.query(
-              'UPDATE atlas_invitations SET accepted_at = NOW(), student_email = $2 WHERE id = $1',
-              [invitation.id, account.email]
-            )
+            await consumeInvitation(client, invitation.id, account.email)
             await createTrainerStudentLink(client, {
               trainerId: invitation.trainer_id,
               studentId: account.id,
@@ -205,10 +203,7 @@ export function registerGoogleAuthRoutes({
         const profiles = await ensureUserProfile(client, userId, role)
 
         if (invitation) {
-          await client.query(
-            'UPDATE atlas_invitations SET accepted_at = NOW(), student_email = $2 WHERE id = $1',
-            [invitation.id, identity.email]
-          )
+          await consumeInvitation(client, invitation.id, identity.email)
           await createTrainerStudentLink(client, {
             trainerId: invitation.trainer_id,
             studentId: userId,
@@ -239,6 +234,7 @@ export function registerGoogleAuthRoutes({
         client.release()
       }
     } catch (error) {
+      if (error.statusCode) return res.status(error.statusCode).json({ error: error.message })
       next(error)
     }
   })
