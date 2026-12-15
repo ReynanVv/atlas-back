@@ -27,9 +27,20 @@ export async function authBudget(db, key, max, seconds) {
 
 export function emailConfigured(env=process.env){
   if(env.ATLAS_EMAIL_PROVIDER==='resend')return Boolean(env.ATLAS_RESEND_API_KEY&&env.ATLAS_EMAIL_FROM)
+  if(env.ATLAS_EMAIL_PROVIDER==='brevo')return Boolean(env.ATLAS_BREVO_API_KEY&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(env.ATLAS_EMAIL_FROM||''))
   return Boolean(env.ATLAS_SMTP_HOST&&env.ATLAS_SMTP_USER&&env.ATLAS_SMTP_PASSWORD&&env.ATLAS_EMAIL_FROM)
 }
-export async function deliverCode(email,code,env) {
+export async function deliverCode(email,code,env,request=fetch) {
+  if(env.ATLAS_EMAIL_PROVIDER==='brevo'){
+    if(!emailConfigured(env))throw routeError(503,'Envio de e-mail indisponível.')
+    const response=await request('https://api.brevo.com/v3/smtp/email',{
+      method:'POST',headers:{'api-key':env.ATLAS_BREVO_API_KEY,'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({sender:{name:'Atlas',email:env.ATLAS_EMAIL_FROM},to:[{email}],subject:'Código de segurança Atlas',textContent:'Seu código de segurança é '+code+'. Expira em 10 minutos. Não compartilhe.'}),
+      redirect:'error',signal:AbortSignal.timeout(10000)
+    })
+    if(!response.ok)throw routeError(503,'Não foi possível enviar o código.')
+    return
+  }
   if(env.ATLAS_EMAIL_PROVIDER==='resend'){
     const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.ATLAS_RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:env.ATLAS_EMAIL_FROM,to:[email],subject:'Código de segurança Atlas',text:'Seu código de segurança é '+code+'. Expira em 10 minutos. Não compartilhe.'}),signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw routeError(503,'Não foi possível enviar o código.')
