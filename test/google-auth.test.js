@@ -300,14 +300,14 @@ test('createGoogleAccessTokenVerifier validates aud, expiry, sub, and email_veri
     clientIds: ['aud-ok'],
     fetchImpl: makeFetch({
       info: { aud: 'aud-ok', sub: 'sub-1', expires_in: '3500' },
-      profile: { sub: 'sub-1', email: 'Test@Atlas.app', email_verified: true, name: 'Test User', picture: 'https://img.test/a.jpg' },
+      profile: { sub: 'sub-1', email: 'Test@Atlas.app', email_verified: true, name: 'Test User', picture: 'https://lh3.googleusercontent.com/a.jpg' },
     }),
   })
   assert.deepEqual(await valid('ya29.valid'), {
     sub: 'sub-1',
     email: 'test@atlas.app',
     name: 'Test User',
-    picture: 'https://img.test/a.jpg',
+    picture: 'https://lh3.googleusercontent.com/a.jpg',
   })
 
   const wrongAud = createGoogleAccessTokenVerifier({
@@ -327,4 +327,13 @@ test('createGoogleAccessTokenVerifier validates aud, expiry, sub, and email_veri
     }),
   })
   await assert.rejects(() => unverified('ya29.unverified'), /verificado/)
+})
+
+test('Google cannot claim existing password account by email', async () => {
+  const users = [{id:'local',name:'Local',email:'local@example.com',role:'student',google_sub:null}]
+  const {invoke}=createRouteHarness({users,verifier:async()=>({sub:'google-new',email:'local@example.com',name:'Local'})})
+  const result=await invoke('POST','/atlas-api/auth/google',{credential:'verified'})
+  assert.equal(result.status,409)
+  assert.equal(users[0].google_sub,null)
+  assert.equal(result.body.token,undefined)
 })

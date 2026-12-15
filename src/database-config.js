@@ -12,5 +12,5 @@ export function databaseConfig(connectionString, env = process.env) {
     rejectUnauthorized: mode === 'verify-full',
     ...(env.DATABASE_SSL_CA && mode === 'verify-full' ? { ca: env.DATABASE_SSL_CA } : {}),
   }
-  return { connectionString: url.toString(), ssl }
+  return { connectionString: url.toString(), ssl, connectionTimeoutMillis: 5000, statement_timeout: 15000, lock_timeout: 5000, idle_in_transaction_session_timeout: 20000 }
 }

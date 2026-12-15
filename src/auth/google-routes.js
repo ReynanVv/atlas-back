@@ -5,6 +5,7 @@ import { createGoogleAccessTokenVerifier, createGoogleTokenVerifier, googleClien
 export async function ensureGoogleAuthSchema(pool) {
   await pool.query(`
     ALTER TABLE atlas_users ADD COLUMN IF NOT EXISTS google_sub TEXT;
+    ALTER TABLE atlas_sessions ADD COLUMN IF NOT EXISTS auth_method TEXT;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_atlas_users_google_sub
       ON atlas_users(google_sub)
       WHERE google_sub IS NOT NULL;
@@ -115,7 +116,7 @@ export function registerGoogleAuthRoutes({
         let user = (await client.query(
           `SELECT id, name, email, role, avatar_url AS "avatarUrl", trainer_public AS "trainerPublic", google_sub
            FROM atlas_users
-           WHERE google_sub = $1`,
+           WHERE google_sub = $1 FOR UPDATE`,
           [identity.sub]
         )).rows[0]
 
@@ -123,13 +124,13 @@ export function registerGoogleAuthRoutes({
           user = (await client.query(
             `SELECT id, name, email, role, avatar_url AS "avatarUrl", trainer_public AS "trainerPublic", google_sub
              FROM atlas_users
-             WHERE email = $1`,
+             WHERE email = $1 FOR UPDATE`,
             [identity.email]
           )).rows[0]
 
-          if (user && user.google_sub && user.google_sub !== identity.sub) {
+          if (user && user.google_sub !== identity.sub) {
             await client.query('ROLLBACK')
-            return res.status(409).json({ error: 'Este e-mail já está vinculado a outra conta Google.' })
+            return res.status(409).json({ error: 'Este e-mail já possui uma conta. Entre pelo método original; o vínculo automático está desativado.' })
           }
         }
 
@@ -140,9 +141,9 @@ export function registerGoogleAuthRoutes({
           }
           const updated = await client.query(
             `UPDATE atlas_users
-             SET google_sub = COALESCE(google_sub, $2),
+             SET google_sub = $2,
                  avatar_url = COALESCE(avatar_url, $3)
-             WHERE id = $1
+             WHERE id = $1 AND google_sub = $2
              RETURNING id, name, email, role, avatar_url AS "avatarUrl", trainer_public AS "trainerPublic"`,
             [user.id, identity.sub, identity.picture]
           )
@@ -163,8 +164,8 @@ export function registerGoogleAuthRoutes({
             })
           }
 
+          const token = await atlasCreateSession(account.id, sessionRole, client, 'google')
           await client.query('COMMIT')
-          const token = await atlasCreateSession(account.id, sessionRole)
           return res.json({
             token,
             user: {
@@ -196,8 +197,8 @@ export function registerGoogleAuthRoutes({
         const userId = crypto.randomUUID()
         const randomPasswordHash = await hashPassword(crypto.randomBytes(32).toString('hex'))
         await client.query(
-          `INSERT INTO atlas_users (id, name, email, role, password_hash, avatar_url, google_sub)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          `INSERT INTO atlas_users (id, name, email, role, password_hash, avatar_url, google_sub, email_verified_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
           [userId, identity.name, identity.email, role, randomPasswordHash, identity.picture, identity.sub]
         )
         const profiles = await ensureUserProfile(client, userId, role)
@@ -212,8 +213,8 @@ export function registerGoogleAuthRoutes({
           })
         }
 
+        const token = await atlasCreateSession(userId, role, client, 'google')
         await client.query('COMMIT')
-        const token = await atlasCreateSession(userId, role)
         return res.status(201).json({
           token,
           user: {

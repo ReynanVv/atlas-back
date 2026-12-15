@@ -1,9 +1,9 @@
 import { assertExerciseAccess } from './access.js'
 import crypto from 'node:crypto'
-import { cleanText, normalizeExercise } from './shared.js'
+import { boundedList, cleanText, normalizeExercise } from './shared.js'
 
 function normalizeTemplatePrescription(input = {}, index = 0) {
-  const exercises = Array.isArray(input.exercises) ? input.exercises.map(normalizeExercise) : []
+  const exercises = boundedList(input.exercises, 100).map(normalizeExercise)
   if (!exercises.length) throw new Error(`Adicione pelo menos um exercício à prescrição ${index + 1}.`)
   const days = [...new Set((Array.isArray(input.scheduledDays) ? input.scheduledDays : []).map(Number))]
     .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
@@ -88,7 +88,7 @@ async function insertTemplatePrescriptions(client, templateId, prescriptions) {
 
 function normalizeTemplateBody(body) {
   if (Array.isArray(body?.prescriptions) && body.prescriptions.length) {
-    return body.prescriptions.map(normalizeTemplatePrescription)
+    return boundedList(body.prescriptions, 100).map(normalizeTemplatePrescription)
   }
   const exercises = Array.isArray(body?.exercises) ? body.exercises : []
   return [normalizeTemplatePrescription({
@@ -137,11 +137,11 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       await insertTemplatePrescriptions(client, templateId, prescriptions)
       await client.query('COMMIT')
 
-      const { rows } = await pool.query(
+      const { rows } = await client.query(
         'SELECT * FROM atlas_workout_templates WHERE id = $1 AND trainer_id = $2',
         [templateId, req.atlasUser.id]
       )
-      res.status(201).json(await templatePayload(pool, rows[0]))
+      res.status(201).json(await templatePayload(client, rows[0]))
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
       if (error.statusCode) return res.status(error.statusCode).json({ error: error.message })
@@ -194,11 +194,11 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       await insertTemplatePrescriptions(client, current.id, prescriptions)
       await client.query('COMMIT')
 
-      const { rows } = await pool.query(
+      const { rows } = await client.query(
         'SELECT * FROM atlas_workout_templates WHERE id = $1 AND trainer_id = $2',
         [current.id, req.atlasUser.id]
       )
-      res.json(await templatePayload(pool, rows[0]))
+      res.json(await templatePayload(client, rows[0]))
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
       if (error.statusCode) return res.status(error.statusCode).json({ error: error.message })

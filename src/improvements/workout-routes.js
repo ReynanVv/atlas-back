@@ -1,7 +1,7 @@
 import { assertExerciseAccess, assertTemplateAccess, inTransaction, routeError } from './access.js'
 import crypto from 'node:crypto'
 import { isWorkoutEditable } from '../domain/workouts.js'
-import { cleanText, normalizePrescription } from './shared.js'
+import { boundedList, cleanText, normalizePrescription } from './shared.js'
 import { insertPrescriptions, replacePrescriptions, validateStudentAvailability, workoutLegacyFields } from './workout-persistence.js'
 import { loadOwnedWorkout, loadWorkoutPayload } from './workout-data.js'
 
@@ -40,7 +40,7 @@ async function templateFallback(pool, trainerId, templateId, body) {
 
 async function prescriptionsFromBody(pool, trainerId, body, existing = null) {
   if (Array.isArray(body?.prescriptions) && body.prescriptions.length) {
-    return body.prescriptions.map(normalizePrescription)
+    return boundedList(body.prescriptions, 100).map(normalizePrescription)
   }
 
   if (existing?.prescriptions?.length && body?.prescriptions === undefined) {

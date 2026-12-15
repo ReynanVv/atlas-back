@@ -37,7 +37,7 @@ function sanitizePictureUrl(value) {
   if (!trimmed || trimmed.length > 500) return null
   try {
     const parsed = new URL(trimmed)
-    return parsed.protocol === 'https:' ? parsed.toString() : null
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password && /^lh[0-9]+\.googleusercontent\.com$/.test(parsed.hostname) ? parsed.toString() : null
   } catch {
     return null
   }
