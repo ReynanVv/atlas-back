@@ -59,6 +59,9 @@ export function registerGoogleAuthRoutes({
   verifier,
   accessTokenVerifier,
   env = process.env,
+  sessionResponse=(_res,token)=>token,
+  checkFactor=async()=> 'ok',
+  googleBudget=async()=>true,
 }) {
   const clientIds = googleClientIds(env)
   const primaryClientId = clientIds[0] || ''
@@ -103,6 +106,7 @@ export function registerGoogleAuthRoutes({
         return res.status(401).json({ error: message })
       }
 
+      if(!await googleBudget(identity.sub))return res.status(429).json({error:'Muitas tentativas.'})
       const client = await pool.connect()
       try {
         await client.query('BEGIN')
@@ -114,7 +118,7 @@ export function registerGoogleAuthRoutes({
         }
 
         let user = (await client.query(
-          `SELECT id, name, email, role, avatar_url AS "avatarUrl", trainer_public AS "trainerPublic", google_sub
+          `SELECT id, name, email, role, avatar_url AS "avatarUrl", trainer_public AS "trainerPublic", google_sub,mfa_secret,mfa_last_step
            FROM atlas_users
            WHERE google_sub = $1 FOR UPDATE`,
           [identity.sub]
@@ -122,7 +126,7 @@ export function registerGoogleAuthRoutes({
 
         if (!user) {
           user = (await client.query(
-            `SELECT id, name, email, role, avatar_url AS "avatarUrl", trainer_public AS "trainerPublic", google_sub
+            `SELECT id, name, email, role, avatar_url AS "avatarUrl", trainer_public AS "trainerPublic", google_sub,mfa_secret,mfa_last_step
              FROM atlas_users
              WHERE email = $1 FOR UPDATE`,
             [identity.email]
@@ -135,6 +139,11 @@ export function registerGoogleAuthRoutes({
         }
 
         if (user) {
+          const factor=await checkFactor(client,user,req.body?.mfaCode)
+          if(factor!=='ok'){
+            await client.query('ROLLBACK')
+            return factor==='required'?res.json({mfaRequired:true}):res.status(401).json({error:'Código incorreto.'})
+          }
           if (invitation && invitation.trainer_id === user.id) {
             await client.query('ROLLBACK')
             return res.status(400).json({ error: 'Você não pode aceitar o próprio convite.' })
@@ -167,7 +176,7 @@ export function registerGoogleAuthRoutes({
           const token = await atlasCreateSession(account.id, sessionRole, client, 'google')
           await client.query('COMMIT')
           return res.json({
-            token,
+            token:sessionResponse(res,token),
             user: {
               id: account.id,
               name: account.name,
@@ -216,7 +225,7 @@ export function registerGoogleAuthRoutes({
         const token = await atlasCreateSession(userId, role, client, 'google')
         await client.query('COMMIT')
         return res.status(201).json({
-          token,
+          token:sessionResponse(res,token),
           user: {
             id: userId,
             name: identity.name,

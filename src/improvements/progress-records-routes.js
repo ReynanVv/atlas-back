@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import {progressDatabase} from './progress-db.js'
 import {storeProgressPhoto,readProgressPhoto,removeProgressPhoto} from './avatar-storage.js'
 import {inTransaction} from './access.js'
 import { normalizeAssessment,normalizeMedia,normalizeGoal,optionalUuid,MEASURES } from './progress-input.js'
@@ -17,14 +18,15 @@ const goalSelect=`SELECT g.id,g.title,g.target,g.due_on::text AS "dueOn",g.compl
 const activeScope=`AND EXISTS(SELECT 1 FROM atlas_trainer_students ts WHERE ts.trainer_id=$2 AND ts.student_id=$1)`
 export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRole}){
   const student=atlasRole('student'),trainer=atlasRole('trainer')
+  const scoped=req=>progressDatabase(pool,req.atlasUser)
   app.get('/atlas-api/progress/assessments',atlasRequireAuth,student,async(req,res,next)=>{
-    try{res.json((await pool.query(assessmentSelect+' WHERE a.student_id=$1 ORDER BY a.measured_on DESC,a.created_at DESC LIMIT 180',[req.atlasUser.id])).rows)}
+    try{res.json((await scoped(req).query(assessmentSelect+' WHERE a.student_id=$1 ORDER BY a.measured_on DESC,a.created_at DESC LIMIT 180',[req.atlasUser.id])).rows)}
     catch(e){next(e)}
   })
   app.get('/atlas-api/trainer/students/:id/assessments',atlasRequireAuth,trainer,async(req,res,next)=>{
     try{
-      if(!await linked(pool,req.atlasUser.id,req.params.id))return notLinked(res)
-      res.json((await pool.query(assessmentSelect+' WHERE a.student_id=$1 AND a.shared_trainer_id=$2 '+activeScope+' ORDER BY a.measured_on DESC,a.created_at DESC LIMIT 180',[req.params.id,req.atlasUser.id])).rows)
+      if(!await linked(scoped(req),req.atlasUser.id,req.params.id))return notLinked(res)
+      res.json((await scoped(req).query(assessmentSelect+' WHERE a.student_id=$1 AND a.shared_trainer_id=$2 '+activeScope+' ORDER BY a.measured_on DESC,a.created_at DESC LIMIT 180',[req.params.id,req.atlasUser.id])).rows)
     }catch(e){next(e)}
   })
   app.post('/atlas-api/progress/assessments',atlasRequireAuth,student,async(req,res,next)=>{
@@ -33,9 +35,9 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
       const a=normalizeAssessment(req.body)
       const media=[normalizeMedia(req.body?.photo,'photo'),normalizeMedia(req.body?.video,'video')].filter(Boolean)
       if(!MEASURES.some(k=>a[k]!=null)&&!a.notes&&!media.length)return res.status(400).json({error:'Adicione uma medida, observação ou arquivo.'})
-      client=await pool.connect()
+      client=await scoped(req).connect()
       await client.query('BEGIN')
-      await client.query('SELECT id FROM atlas_users WHERE id=$1 FOR UPDATE',[req.atlasUser.id])
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['progress:'+req.atlasUser.id])
       if(a.trainerId&&!await linked(client,a.trainerId,req.atlasUser.id)){
         await client.query('ROLLBACK');return notLinked(res)
       }
@@ -61,8 +63,8 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
   app.patch('/atlas-api/progress/assessments/:id/share',atlasRequireAuth,student,async(req,res,next)=>{
     try{
       const trainerId=optionalUuid(req.body?.trainerId)
-      if(trainerId&&!await linked(pool,trainerId,req.atlasUser.id))return notLinked(res)
-      const result=await pool.query(`UPDATE atlas_progress_assessments SET shared_trainer_id=$3 WHERE id=$1 AND student_id=$2
+      if(trainerId&&!await linked(scoped(req),trainerId,req.atlasUser.id))return notLinked(res)
+      const result=await scoped(req).query(`UPDATE atlas_progress_assessments SET shared_trainer_id=$3 WHERE id=$1 AND student_id=$2
         AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM atlas_trainer_students WHERE trainer_id=$3 AND student_id=$2)) RETURNING id`,[req.params.id,req.atlasUser.id,trainerId])
       if(!result.rowCount)return res.status(404).json({error:'Registro não encontrado.'})
       res.json({ok:true})
@@ -70,7 +72,7 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
   })
   app.delete('/atlas-api/progress/assessments/:id',atlasRequireAuth,student,async(req,res,next)=>{
     try{
-      const keys=await inTransaction(pool,async client=>{
+      const keys=await inTransaction(scoped(req),async client=>{
         const own=await client.query('SELECT id FROM atlas_progress_assessments WHERE id=$1 AND student_id=$2 FOR UPDATE',[req.params.id,req.atlasUser.id])
         if(!own.rowCount)return null
         const {rows}=await client.query('SELECT object_key FROM atlas_progress_media WHERE assessment_id=$1 AND object_key IS NOT NULL',[req.params.id])
@@ -85,7 +87,7 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
   app.get('/atlas-api/progress/assessments/:id/media/:kind',atlasRequireAuth,async(req,res,next)=>{
     try{
       if(!['photo','video'].includes(req.params.kind))return res.status(404).json({error:'Arquivo não encontrado.'})
-      const result=await pool.query(`SELECT m.mime,m.content,m.object_key FROM atlas_progress_media m JOIN atlas_progress_assessments a ON a.id=m.assessment_id
+      const result=await scoped(req).query(`SELECT m.mime,m.content,m.object_key FROM atlas_progress_media m JOIN atlas_progress_assessments a ON a.id=m.assessment_id
         WHERE a.id=$1 AND m.kind=$2 AND (
           ($4='student' AND a.student_id=$3) OR ($4='trainer' AND a.shared_trainer_id=$3 AND EXISTS(
             SELECT 1 FROM atlas_trainer_students ts WHERE ts.student_id=a.student_id AND ts.trainer_id=$3)))`,
@@ -98,20 +100,20 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
     }catch(e){next(e)}
   })
   app.get('/atlas-api/progress/goals',atlasRequireAuth,student,async(req,res,next)=>{
-    try{res.json((await pool.query(goalSelect+' WHERE g.student_id=$1 ORDER BY g.completed,g.created_at DESC LIMIT 100',[req.atlasUser.id])).rows)}catch(e){next(e)}
+    try{res.json((await scoped(req).query(goalSelect+' WHERE g.student_id=$1 ORDER BY g.completed,g.created_at DESC LIMIT 100',[req.atlasUser.id])).rows)}catch(e){next(e)}
   })
   app.get('/atlas-api/trainer/students/:id/goals',atlasRequireAuth,trainer,async(req,res,next)=>{
     try{
-      if(!await linked(pool,req.atlasUser.id,req.params.id))return notLinked(res)
-      res.json((await pool.query(goalSelect+' WHERE g.student_id=$1 AND g.trainer_id=$2 '+activeScope+' ORDER BY g.completed,g.created_at DESC LIMIT 100',[req.params.id,req.atlasUser.id])).rows)
+      if(!await linked(scoped(req),req.atlasUser.id,req.params.id))return notLinked(res)
+      res.json((await scoped(req).query(goalSelect+' WHERE g.student_id=$1 AND g.trainer_id=$2 '+activeScope+' ORDER BY g.completed,g.created_at DESC LIMIT 100',[req.params.id,req.atlasUser.id])).rows)
     }catch(e){next(e)}
   })
   const createGoal=asTrainer=>async(req,res,next)=>{
     try{
       const g=normalizeGoal(req.body),user=req.atlasUser.id
       const studentId=asTrainer?req.params.id:user,trainerId=asTrainer?user:g.trainerId
-      if(trainerId&&!await linked(pool,trainerId,studentId))return notLinked(res)
-      const result=await pool.query(`INSERT INTO atlas_progress_goals(id,student_id,created_by,trainer_id,title,target,due_on)
+      if(trainerId&&!await linked(scoped(req),trainerId,studentId))return notLinked(res)
+      const result=await scoped(req).query(`INSERT INTO atlas_progress_goals(id,student_id,created_by,trainer_id,title,target,due_on)
         SELECT $1,$2,$3,$4,$5,$6,$7 WHERE ($4::uuid IS NULL OR EXISTS(SELECT 1 FROM atlas_trainer_students WHERE trainer_id=$4 AND student_id=$2))
         AND (SELECT COUNT(*) FROM atlas_progress_goals WHERE student_id=$2)<100 RETURNING id`,
         [crypto.randomUUID(),studentId,user,trainerId,g.title,g.target,g.dueOn])
@@ -126,7 +128,7 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
   app.patch('/atlas-api/progress/goals/:id',atlasRequireAuth,async(req,res,next)=>{
     try{
       if(typeof req.body?.completed!=='boolean')return res.status(400).json({error:'Status inválido.'})
-      const result=await pool.query('UPDATE atlas_progress_goals SET completed=$4 WHERE '+goalScope+' RETURNING id',[req.params.id,req.atlasUser.id,req.atlasUser.role,req.body.completed])
+      const result=await scoped(req).query('UPDATE atlas_progress_goals SET completed=$4 WHERE '+goalScope+' RETURNING id',[req.params.id,req.atlasUser.id,req.atlasUser.role,req.body.completed])
       if(!result.rowCount)return res.status(404).json({error:'Meta não encontrada.'})
       res.json({ok:true})
     }catch(e){next(e)}
@@ -134,8 +136,8 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
   app.patch('/atlas-api/progress/goals/:id/share',atlasRequireAuth,student,async(req,res,next)=>{
     try{
       const trainerId=optionalUuid(req.body?.trainerId)
-      if(trainerId&&!await linked(pool,trainerId,req.atlasUser.id))return notLinked(res)
-      const result=await pool.query(`UPDATE atlas_progress_goals SET trainer_id=$3 WHERE id=$1 AND student_id=$2 AND created_by=$2
+      if(trainerId&&!await linked(scoped(req),trainerId,req.atlasUser.id))return notLinked(res)
+      const result=await scoped(req).query(`UPDATE atlas_progress_goals SET trainer_id=$3 WHERE id=$1 AND student_id=$2 AND created_by=$2
         AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM atlas_trainer_students WHERE trainer_id=$3 AND student_id=$2)) RETURNING id`,[req.params.id,req.atlasUser.id,trainerId])
       if(!result.rowCount)return res.status(404).json({error:'Meta não encontrada.'})
       res.json({ok:true})
@@ -143,7 +145,7 @@ export function registerProgressRecordsRoutes({app,pool,atlasRequireAuth,atlasRo
   })
   app.delete('/atlas-api/progress/goals/:id',atlasRequireAuth,async(req,res,next)=>{
     try{
-      const result=await pool.query('DELETE FROM atlas_progress_goals WHERE '+goalScope,[req.params.id,req.atlasUser.id,req.atlasUser.role])
+      const result=await scoped(req).query('DELETE FROM atlas_progress_goals WHERE '+goalScope,[req.params.id,req.atlasUser.id,req.atlasUser.role])
       if(!result.rowCount)return res.status(404).json({error:'Meta não encontrada.'})
       res.status(204).end()
     }catch(e){next(e)}

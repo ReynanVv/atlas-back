@@ -84,3 +84,13 @@ export async function removeProgressPhoto(key){
   const {client,DeleteObjectCommand,bucket}=await storage()
   await client.send(new DeleteObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(10000)})
 }
+
+export async function readStoredAvatar(marker,mime){
+  if(!storageConfigured()||typeof marker!=='string'||!marker.startsWith(prefix)||!keyPattern.test(marker.slice(prefix.length)))throw routeError(503,'Foto indisponível.')
+  const {client,GetObjectCommand,bucket}=await storage()
+  const r=await client.send(new GetObjectCommand({Bucket:bucket,Key:'avatars/'+marker.slice(prefix.length)}),{abortSignal:AbortSignal.timeout(10000)})
+  if(r.ContentType!==mime||!r.ContentLength||r.ContentLength>1024*1024)throw routeError(503,'Foto indisponível.')
+  const bytes=await r.Body.transformToByteArray()
+  if(bytes.length>1024*1024)throw routeError(503,'Foto indisponível.')
+  return Buffer.from(bytes)
+}
