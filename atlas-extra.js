@@ -1,3 +1,4 @@
+import { normalizeExerciseVideo, withExerciseVideoQuota, isAllowedVideo } from './src/improvements/exercise-video.js';
 import crypto from 'node:crypto';
 import { isWorkoutEditable, statusForWorkout, workoutDays } from './src/domain/workouts.js';
 
@@ -56,6 +57,9 @@ async function progressForStudent(pool, studentId, trainerId = null) {
      FROM atlas_workout_sessions ws
      JOIN atlas_workouts w ON w.id = ws.workout_id
      LEFT JOIN atlas_set_logs sl ON sl.session_id = ws.id AND sl.completed = TRUE
+       AND EXISTS (SELECT 1 FROM atlas_workout_exercises e WHERE e.id = sl.exercise_id
+         AND e.workout_id = ws.workout_id AND e.prescription_id = ws.prescription_id
+         AND sl.set_number BETWEEN 1 AND e.sets)
      WHERE ws.student_id = $1 AND ws.completed_at IS NOT NULL${trainerClause}
      GROUP BY ws.id, w.id
      ORDER BY ws.completed_at ASC`,
@@ -71,6 +75,8 @@ async function progressForStudent(pool, studentId, trainerId = null) {
      JOIN atlas_workout_sessions ws ON ws.id = sl.session_id
      JOIN atlas_workouts w ON w.id = ws.workout_id
      JOIN atlas_workout_exercises e ON e.id = sl.exercise_id
+       AND e.workout_id = ws.workout_id AND e.prescription_id = ws.prescription_id
+       AND sl.set_number BETWEEN 1 AND e.sets
      WHERE ws.student_id = $1 AND ws.completed_at IS NOT NULL
        AND sl.completed = TRUE${trainerClause}
      GROUP BY e.name
@@ -86,6 +92,8 @@ async function progressForStudent(pool, studentId, trainerId = null) {
      JOIN atlas_workout_sessions ws ON ws.id = sl.session_id
      JOIN atlas_workouts w ON w.id = ws.workout_id
      JOIN atlas_workout_exercises e ON e.id = sl.exercise_id
+       AND e.workout_id = ws.workout_id AND e.prescription_id = ws.prescription_id
+       AND sl.set_number BETWEEN 1 AND e.sets
      WHERE ws.student_id = $1
        AND ws.completed_at IS NOT NULL
        AND sl.completed = TRUE
@@ -373,6 +381,9 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
          LEFT JOIN atlas_workouts w ON w.student_id = u.id AND w.trainer_id = ts.trainer_id
          LEFT JOIN atlas_workout_sessions ws ON ws.workout_id = w.id AND ws.student_id = u.id
          LEFT JOIN atlas_set_logs sl ON sl.session_id = ws.id
+           AND EXISTS (SELECT 1 FROM atlas_workout_exercises e WHERE e.id = sl.exercise_id
+             AND e.workout_id = ws.workout_id AND e.prescription_id = ws.prescription_id
+             AND sl.set_number BETWEEN 1 AND e.sets)
          WHERE ts.trainer_id = $1
          GROUP BY u.id, u.name, u.email, u.avatar_url
          ORDER BY u.name`,
@@ -470,25 +481,11 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
       const description = cleanText(req.body?.description, 'Descrição', false, 3000);
       const videoUrl = cleanText(req.body?.videoUrl, 'URL do vídeo', false, 1800) || null;
 
-      let videoData = null;
-      let videoMime = null;
-      let videoFilename = null;
-      const rawBase64 = String(req.body?.videoBase64 || '');
-      if (rawBase64) {
-        videoMime = String(req.body?.videoMime || '').trim();
-        videoFilename = String(req.body?.videoFilename || 'video').slice(0, 180);
-        if (!videoMime.startsWith('video/')) {
-          return res.status(400).json({ error: 'O arquivo enviado precisa ser um vídeo.' });
-        }
-        const payload = rawBase64.includes(',') ? rawBase64.slice(rawBase64.indexOf(',') + 1) : rawBase64;
-        videoData = Buffer.from(payload, 'base64');
-        if (!videoData.length || videoData.length > 8 * 1024 * 1024) {
-          return res.status(400).json({ error: 'O vídeo precisa ter no máximo 8 MB.' });
-        }
-      }
+      const { data: videoData, mime: videoMime, filename: videoFilename } =
+        normalizeExerciseVideo(req.body?.videoBase64, req.body?.videoMime, req.body?.videoFilename);
 
       const id = crypto.randomUUID();
-      const { rows } = await pool.query(
+      const { rows } = await withExerciseVideoQuota(pool, req.atlasUser.id, videoData, db => db.query(
         `INSERT INTO atlas_exercises
           (id, owner_id, name, category, muscle_groups, description,
            video_url, video_data, video_mime, video_filename)
@@ -499,7 +496,7 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
                    video_mime AS "videoMime", video_filename AS "videoFilename"`,
         [id, req.atlasUser.id, name, category, muscleGroups, description,
          videoUrl, videoData, videoMime, videoFilename]
-      );
+      ));
       res.status(201).json(rows[0]);
     } catch (error) { next(error); }
   });
@@ -564,13 +561,15 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
                SELECT 1
                FROM atlas_workout_exercises we
                JOIN atlas_workouts w ON w.id = we.workout_id
-               WHERE we.exercise_id = e.id AND (w.trainer_id = $2 OR w.student_id = $2)
+               WHERE we.exercise_id = e.id
+                 AND (e.owner_id IS NULL OR e.owner_id = w.trainer_id)
+                 AND (w.trainer_id = $2 OR w.student_id = $2)
              )
            )`,
         [req.params.id, req.atlasUser.id]
       );
       const video = rows[0];
-      if (!video?.video_data) return res.status(404).json({ error: 'Vídeo enviado não encontrado.' });
+      if (!video?.video_data || !isAllowedVideo(video.video_data, video.video_mime)) return res.status(404).json({ error: 'Vídeo enviado não encontrado.' });
       res.setHeader('Content-Type', video.video_mime || 'video/mp4');
       res.setHeader('Content-Disposition', 'inline');
       res.send(video.video_data);
@@ -1152,6 +1151,9 @@ export function registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRol
          JOIN atlas_workouts w ON w.id = ws.workout_id
          JOIN atlas_users t ON t.id = w.trainer_id
          LEFT JOIN atlas_set_logs sl ON sl.session_id = ws.id AND sl.completed = TRUE
+           AND EXISTS (SELECT 1 FROM atlas_workout_exercises e WHERE e.id = sl.exercise_id
+             AND e.workout_id = ws.workout_id AND e.prescription_id = ws.prescription_id
+             AND sl.set_number BETWEEN 1 AND e.sets)
          WHERE ws.student_id = $1
          GROUP BY ws.id, w.id, t.id
          ORDER BY ws.started_at DESC`,

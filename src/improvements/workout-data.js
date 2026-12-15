@@ -69,14 +69,15 @@ export async function loadWorkoutPayload(pool, workout) {
   }
 }
 
-export async function loadOwnedWorkout(pool, workoutId, trainerId) {
+export async function loadOwnedWorkout(pool, workoutId, trainerId, lock = false) {
   const { rows } = await pool.query(
     `SELECT w.*, t.name AS trainer_name, t.avatar_url AS trainer_avatar_url,
             s.name AS student_name
      FROM atlas_workouts w
      JOIN atlas_users t ON t.id = w.trainer_id
      JOIN atlas_users s ON s.id = w.student_id
-     WHERE w.id = $1 AND w.trainer_id = $2`,
+     WHERE w.id = $1 AND w.trainer_id = $2
+     ${lock ? 'FOR UPDATE OF w' : ''}`,
     [workoutId, trainerId]
   )
   return rows[0] || null
