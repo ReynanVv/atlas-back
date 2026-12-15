@@ -1,9 +1,10 @@
+import {paginationOffset,pageRows} from './pagination.js'
 import { assertExerciseAccess } from './access.js'
 import crypto from 'node:crypto'
-import { cleanText, normalizeExercise } from './shared.js'
+import { boundedList, cleanText, normalizeExercise } from './shared.js'
 
 function normalizeTemplatePrescription(input = {}, index = 0) {
-  const exercises = Array.isArray(input.exercises) ? input.exercises.map(normalizeExercise) : []
+  const exercises = boundedList(input.exercises, 100).map(normalizeExercise)
   if (!exercises.length) throw new Error(`Adicione pelo menos um exercício à prescrição ${index + 1}.`)
   const days = [...new Set((Array.isArray(input.scheduledDays) ? input.scheduledDays : []).map(Number))]
     .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
@@ -27,20 +28,16 @@ async function templatePayload(pool, template) {
     [template.id]
   )
 
-  const result = []
-  for (const prescription of prescriptions) {
-    const { rows: exercises } = await pool.query(
-      `SELECT id, exercise_id AS "exerciseId", name, sets, reps,
-              suggested_weight::float8 AS "suggestedWeight",
-              rest_seconds AS "restSeconds", video_url AS "videoUrl",
-              notes, position
-       FROM atlas_template_exercises
-       WHERE template_id = $1 AND prescription_id = $2
-       ORDER BY position`,
-      [template.id, prescription.id]
-    )
-    result.push({ ...prescription, scheduledDays: prescription.scheduledDays || [], exercises })
+  const {rows: exerciseRows}=await pool.query(
+    `SELECT prescription_id AS "prescriptionId",id,exercise_id AS "exerciseId",name,sets,reps,
+      suggested_weight::float8 AS "suggestedWeight",rest_seconds AS "restSeconds",video_url AS "videoUrl",notes,position
+     FROM atlas_template_exercises WHERE template_id=$1 ORDER BY position`,[template.id])
+  const grouped=new Map()
+  for(const {prescriptionId,...exercise} of exerciseRows){
+    if(!grouped.has(prescriptionId))grouped.set(prescriptionId,[])
+    grouped.get(prescriptionId).push(exercise)
   }
+  const result=prescriptions.map(p=>({...p,scheduledDays:p.scheduledDays||[],exercises:grouped.get(p.id)||[]}))
 
   const legacy = result[0] || null
   return {
@@ -88,7 +85,7 @@ async function insertTemplatePrescriptions(client, templateId, prescriptions) {
 
 function normalizeTemplateBody(body) {
   if (Array.isArray(body?.prescriptions) && body.prescriptions.length) {
-    return body.prescriptions.map(normalizeTemplatePrescription)
+    return boundedList(body.prescriptions, 100).map(normalizeTemplatePrescription)
   }
   const exercises = Array.isArray(body?.exercises) ? body.exercises : []
   return [normalizeTemplatePrescription({
@@ -103,15 +100,16 @@ function normalizeTemplateBody(body) {
 export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole }) {
   app.get('/atlas-api/templates', atlasRequireAuth, atlasRole('trainer'), async (req, res, next) => {
     try {
+      const offset=paginationOffset(req.query?.offset)
       const { rows } = await pool.query(
         `SELECT *
          FROM atlas_workout_templates
          WHERE trainer_id = $1
-         ORDER BY updated_at DESC, created_at DESC`,
-        [req.atlasUser.id]
+         ORDER BY updated_at DESC, created_at DESC, id LIMIT 26 OFFSET $2`,
+        [req.atlasUser.id,offset]
       )
       const result = []
-      for (const template of rows) result.push(await templatePayload(pool, template))
+      for (const template of pageRows(res,rows,offset,25)) result.push(await templatePayload(pool, template))
       res.json(result)
     } catch (error) { next(error) }
   })
@@ -137,11 +135,11 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       await insertTemplatePrescriptions(client, templateId, prescriptions)
       await client.query('COMMIT')
 
-      const { rows } = await pool.query(
+      const { rows } = await client.query(
         'SELECT * FROM atlas_workout_templates WHERE id = $1 AND trainer_id = $2',
         [templateId, req.atlasUser.id]
       )
-      res.status(201).json(await templatePayload(pool, rows[0]))
+      res.status(201).json(await templatePayload(client, rows[0]))
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
       if (error.statusCode) return res.status(error.statusCode).json({ error: error.message })
@@ -194,11 +192,11 @@ export function registerTemplateRoutes({ app, pool, atlasRequireAuth, atlasRole 
       await insertTemplatePrescriptions(client, current.id, prescriptions)
       await client.query('COMMIT')
 
-      const { rows } = await pool.query(
+      const { rows } = await client.query(
         'SELECT * FROM atlas_workout_templates WHERE id = $1 AND trainer_id = $2',
         [current.id, req.atlasUser.id]
       )
-      res.json(await templatePayload(pool, rows[0]))
+      res.json(await templatePayload(client, rows[0]))
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {})
       if (error.statusCode) return res.status(error.statusCode).json({ error: error.message })

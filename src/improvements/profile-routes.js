@@ -1,4 +1,6 @@
 import crypto from 'node:crypto'
+import { authBudget } from '../auth/email-verification.js'
+import { storeAvatar, removeAvatar, registerAvatarRoute } from './avatar-storage.js'
 import { cleanText } from './shared.js'
 import { normalizeVisualGender } from '../domain/visual-profile.js'
 
@@ -17,6 +19,7 @@ async function profilesFor(pool, userId, fallbackRole) {
 }
 
 export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }) {
+  registerAvatarRoute({app,pool,atlasRequireAuth})
   app.get('/atlas-api/me', atlasRequireAuth, async (req, res, next) => {
     try {
       const profiles = await profilesFor(pool, req.atlasUser.id, req.atlasUser.role)
@@ -42,9 +45,8 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
       const name = req.body?.name == null
         ? req.atlasUser.name
         : cleanText(req.body.name, 'Nome', true, 120)
-      const avatarUrl = req.body?.avatarUrl === undefined
-        ? undefined
-        : cleanText(req.body.avatarUrl, 'Foto de perfil', false, 1600000) || null
+      const avatarInput = req.body?.avatarUrl
+      if (req.body?.trainerPublic !== undefined && typeof req.body.trainerPublic !== 'boolean') return res.status(400).json({error:'Visibilidade inválida.'})
       const trainerPublic = req.body?.trainerPublic === undefined
         ? undefined
         : Boolean(req.body.trainerPublic)
@@ -56,6 +58,8 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
         [req.atlasUser.id]
       )
       const current = currentRows[0] || {}
+      if (avatarInput !== undefined && !await authBudget(pool,'avatar:'+req.atlasUser.id,10,3600)) return res.status(429).json({error:'Aguarde antes de alterar a foto novamente.'})
+      const avatarUrl = avatarInput === undefined ? undefined : await storeAvatar(avatarInput)
       const { rows } = await pool.query(
         `UPDATE atlas_users
          SET name = $2, avatar_url = $3, trainer_public = $4, visual_gender = COALESCE($5, visual_gender)
@@ -70,10 +74,11 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
           visualGender ?? null,
         ]
       )
+      if (avatarUrl !== undefined && current.avatar_url !== avatarUrl) await removeAvatar(current.avatar_url).catch(()=>{})
       const profiles = await profilesFor(pool, req.atlasUser.id, req.atlasUser.role)
       res.json({ user: { ...rows[0], role: req.atlasUser.role, profiles } })
     } catch (error) {
-      if(error.statusCode===400)return res.status(400).json({error:error.message})
+      if(error.atlasSafeError)return res.status(error.statusCode).json({error:error.message})
       next(error)
     }
   })
@@ -81,7 +86,7 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
   app.get('/atlas-api/trainers/public', atlasRequireAuth, atlasRole('student'), async (req, res, next) => {
     try {
       const { rows } = await pool.query(
-        `SELECT u.id, u.name, u.email, u.avatar_url AS "avatarUrl",
+        `SELECT u.id, u.name, u.avatar_url AS "avatarUrl",
                 EXISTS (
                   SELECT 1 FROM atlas_trainer_students ts
                   WHERE ts.trainer_id = u.id AND ts.student_id = $1
@@ -113,8 +118,8 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
                WHERE p.user_id = u.id AND p.profile = 'trainer'
              )
            )
-         ORDER BY linked DESC, u.name`,
-        [req.atlasUser.id]
+         ORDER BY linked DESC, u.name, u.id LIMIT 100 OFFSET $2`,
+        [req.atlasUser.id, Math.min(100000, Math.max(0, Number.parseInt(req.query?.offset,10)||0))]
       )
       res.json(rows)
     } catch (error) { next(error) }
@@ -174,6 +179,8 @@ export function registerProfileRoutes({ app, pool, atlasRequireAuth, atlasRole }
         return res.status(404).json({ error: 'Aluno não está vinculado a você.' })
       }
 
+      await client.query('UPDATE atlas_progress_assessments SET shared_trainer_id=NULL WHERE student_id=$1 AND shared_trainer_id=$2',[req.params.id,req.atlasUser.id])
+      await client.query('UPDATE atlas_progress_goals SET trainer_id=NULL WHERE student_id=$1 AND created_by=$1 AND trainer_id=$2',[req.params.id,req.atlasUser.id])
       await client.query(
         `INSERT INTO atlas_notifications
           (id, user_id, type, title, body, reference_id, occurrence_key)

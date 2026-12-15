@@ -1,3 +1,10 @@
+import { routeError } from './access.js'
+
+export function boundedList(list, max) {
+  if (!Array.isArray(list)) return []
+  if (list.length > max) throw routeError(400, 'Quantidade de itens acima do limite por operação.')
+  return list
+}
 export function cleanText(value, label, required = false, max = 2000) {
   const text = value == null ? '' : String(value).trim()
   if (required && !text) throw new Error(`${label} é obrigatório.`)
@@ -17,8 +24,8 @@ export function normalizeExercise(exercise = {}) {
   return {
     exerciseId: exercise.exerciseId || null,
     name: cleanText(exercise.name, 'Exercício', true, 120),
-    sets: Math.max(1, Number.parseInt(exercise.sets, 10) || 1),
-    reps: Math.max(1, Number.parseInt(exercise.reps, 10) || 1),
+    sets: Math.min(100, Math.max(1, Number.parseInt(exercise.sets, 10) || 1)),
+    reps: Math.min(1000, Math.max(1, Number.parseInt(exercise.reps, 10) || 1)),
     suggestedWeight: Math.max(0, Number(exercise.suggestedWeight) || 0),
     restSeconds: Math.max(0, Number.parseInt(exercise.restSeconds, 10) || 0),
     notes: cleanText(exercise.notes, 'Observações do exercício', false, 1000),
@@ -27,7 +34,7 @@ export function normalizeExercise(exercise = {}) {
 }
 
 export function normalizePrescription(input = {}, index = 0) {
-  const exercises = Array.isArray(input.exercises) ? input.exercises.map(normalizeExercise) : []
+  const exercises = boundedList(input.exercises, 100).map(normalizeExercise)
   if (!exercises.length) throw new Error(`Adicione pelo menos um exercício à prescrição ${index + 1}.`)
   return {
     id: input.id ? String(input.id) : null,

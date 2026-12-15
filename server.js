@@ -11,6 +11,10 @@ import { createTrainerStudentLink } from './src/improvements/link-notifications.
 import { atlasAllowedOrigins, isDemoEnabled, isProductionRuntime, requireSessionSecret, resolveInviteBaseUrl } from './src/security.js';
 import { lockInvitationByToken, validateInvitation, consumeInvitation } from './src/auth/invitations.js';
 import { inTransaction, routeError } from './src/improvements/access.js';
+import { ensureEmailVerificationSchema, sendRegistrationCode, consumeRegistrationCode, authBudget,emailConfigured } from './src/auth/email-verification.js';
+import { verifyProgressRls } from './src/improvements/progress-db.js';
+import { ensureMfaSchema,registerMfaRoutes,verifyLoginFactor } from './src/auth/mfa.js';
+import { cookieMode,issueSession,clearSessionCookie,readSessionToken,permittedCookieRequest } from './src/auth/session-cookie.js';
 import { ensureGoogleAuthSchema, registerGoogleAuthRoutes } from './src/auth/google-routes.js';
 
 const { Pool } = pg;
@@ -25,6 +29,10 @@ const SESSION_SECRET = requireSessionSecret(process.env.SESSION_SECRET, process.
 if (!DATABASE_URL) throw new Error('DATABASE_URL não configurada.');
 
 const pool = new Pool(databaseConfig(DATABASE_URL));
+pool.on('error', error => safeLog('postgres.idle', error));
+function safeLog(event, error) {
+  console.error(JSON.stringify({ event, code: /^[A-Z0-9_]{1,20}$/.test(error?.code || '') ? error.code : undefined }));
+}
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -50,13 +58,16 @@ app.use(express.static('public'));
 const ATLAS_FRONT_ORIGINS = atlasAllowedOrigins(process.env);
 app.use('/atlas-api', (req, res, next) => {
   const origin = req.headers.origin;
+  if (!permittedCookieRequest(req,ATLAS_FRONT_ORIGINS)) return res.status(403).json({error:'Origem não permitida.'});
   if (origin && !ATLAS_FRONT_ORIGINS.has(origin)) {
     return res.status(403).json({ error: 'Origem não permitida.' });
   }
   if (origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
+    if(cookieMode())res.setHeader('Access-Control-Allow-Credentials','true');
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Expose-Headers','X-Atlas-Next-Offset');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   }
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -128,8 +139,8 @@ const registerLimit = rateLimit({
   message: 'Muitas contas criadas a partir deste endereço. Tente novamente mais tarde.',
 });
 
-function loginFailureKey(req, usernameKey) {
-  return `${clientIp(req)}:${usernameKey}`;
+function loginFailureKey(_req, usernameKey) {
+  return crypto.createHash('sha256').update(String(usernameKey)).digest('hex');
 }
 
 function checkLoginBlock(req, res, usernameKey) {
@@ -340,7 +351,9 @@ async function ensureSchema() {
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api', globalApiLimit);
 app.use('/atlas-api', atlasApiLimit);
-app.use(express.json({ limit: '12mb' }));
+const smallJson = express.json({ limit: '256kb' });
+const mediaJson = express.json({ limit: '12mb' });
+app.use((req,res,next) => (['/atlas-api/me','/atlas-api/exercises','/atlas-api/progress/assessments'].includes(req.path) ? mediaJson : smallJson)(req,res,next));
 app.use(express.urlencoded({ extended: false, limit: '32kb' }));
 
 app.get('/api/auth/status', asyncRoute(async (req, res) => {
@@ -387,7 +400,8 @@ app.post('/api/auth/login', authLimit, asyncRoute(async (req, res) => {
   );
 
   const user = rows[0];
-  if (!user || !(await verifyPassword(password, user.password_hash))) {
+  const valid = await verifyPassword(password, user?.password_hash || 'scrypt$00000000000000000000000000000000$' + '0'.repeat(128));
+  if (!user || user.google_sub || !valid) {
     recordLoginFailure(req, key);
     return res.status(401).json({ error: 'Usuário ou senha incorretos.' });
   }
@@ -789,28 +803,28 @@ function atlasInviteHash(token) {
   return crypto.createHash('sha256').update('atlas-invite:' + String(token)).digest('hex');
 }
 
-async function atlasCreateSession(userId, activeRole = null) {
+async function atlasCreateSession(userId, activeRole = null, db = pool, authMethod = 'password') {
   const token = crypto.randomBytes(32).toString('hex');
-  await pool.query(
-    `INSERT INTO atlas_sessions (id, user_id, token_hash, active_role, expires_at)
-     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '7 days')`,
-    [crypto.randomUUID(), userId, atlasTokenHash(token), activeRole]
+  await db.query(
+    `INSERT INTO atlas_sessions (id, user_id, token_hash, active_role, expires_at, auth_method)
+     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '12 hours', $5)`,
+    [crypto.randomUUID(), userId, atlasTokenHash(token), activeRole, authMethod]
   );
   return token;
 }
 
 async function atlasRequireAuth(req, res, next) {
   try {
-    const header = String(req.headers.authorization || '');
-    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    const token=readSessionToken(req);
     if (!token) return res.status(401).json({ error: 'Não autenticado.' });
 
     const tokenHash = atlasTokenHash(token);
     const { rows } = await pool.query(`
-      SELECT u.id, u.name, u.email, COALESCE(s.active_role, u.role) AS role
+      SELECT u.id, u.name, u.email, COALESCE(s.active_role, u.role) AS role,s.created_at AS "sessionCreatedAt"
       FROM atlas_sessions s
       JOIN atlas_users u ON u.id = s.user_id
-      WHERE s.token_hash = $1 AND s.expires_at > NOW()
+      WHERE s.token_hash = $1 AND s.expires_at > NOW() AND s.created_at > NOW() - INTERVAL '12 hours'
+        AND (u.google_sub IS NULL OR s.auth_method = 'google')
     `, [tokenHash]);
 
     if (!rows[0]) return res.status(401).json({ error: 'Sessão inválida ou expirada.' });
@@ -990,7 +1004,11 @@ app.use('/atlas-demo', requireDemoEnabled);
 
 registerAtlasImprovementRoutes({ app, pool, atlasRequireAuth, atlasRole });
 registerAtlasExtraRoutes({ app, pool, atlasRequireAuth, atlasRole });
+registerMfaRoutes({app,pool,atlasRequireAuth,secret:SESSION_SECRET});
 registerGoogleAuthRoutes({
+  sessionResponse:(res,token)=>issueSession(res,token),
+  checkFactor:(db,user,code)=>verifyLoginFactor(db,user,code,SESSION_SECRET),
+  googleBudget:sub=>authBudget(pool,'google:'+sub,15,900),
   app,
   pool,
   authLimit,
@@ -1000,9 +1018,11 @@ registerGoogleAuthRoutes({
   hashPassword,
 });
 
-app.get('/atlas-api/health', (_req, res) => {
-  res.json({ ok: true, service: 'atlas-api' });
+app.get('/atlas-api/health', async (_req, res) => {
+  try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'atlas-api' }); }
+  catch { res.status(503).json({ ok: false }); }
 });
+app.get('/atlas-api/liveness', (_req, res) => res.json({ ok: true }));
 
 app.get('/atlas-api/demo', asyncRoute(async (_req, res) => {
   const { rows } = await pool.query('SELECT id, name, email, role FROM atlas_users ORDER BY role DESC');
@@ -1041,11 +1061,18 @@ app.post('/atlas-api/auth/register', authLimit, registerLimit, asyncRoute(async 
   const inviteToken = String(req.body?.inviteToken || '').trim();
   const requestedRole = req.body?.role === 'trainer' ? 'trainer' : 'student';
 
-  if (!email || !email.includes('@')) return res.status(400).json({ error: 'Informe um e-mail válido.' });
-  if (password.length < 8) return res.status(400).json({ error: 'A senha precisa ter pelo menos 8 caracteres.' });
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Informe um e-mail válido.' });
+  if (password.length < 8 || password.length > 128) return res.status(400).json({ error: 'A senha precisa ter pelo menos 8 caracteres.' });
 
+  const verificationCode = String(req.body?.verificationCode || '').trim();
   const existing = await pool.query('SELECT id FROM atlas_users WHERE email = $1', [email]);
-  if (existing.rowCount) return res.status(409).json({ error: 'Já existe uma conta com este e-mail.' });
+  if (!verificationCode) {
+    if(!emailConfigured())return res.status(503).json({error:'Cadastro por e-mail indisponível. Use o Google.'});
+    if (!existing.rowCount) await sendRegistrationCode(pool, email, SESSION_SECRET);
+    return res.status(202).json({ verificationRequired: true, message: 'Se o endereço puder ser cadastrado, enviaremos um código.' });
+  }
+  if (!await authBudget(pool, 'register-code:'+email, 8, 900)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde antes de tentar novamente.' });
+  if (existing.rowCount) return res.status(400).json({ error: 'Código inválido ou expirado.' });
 
   let invitation = null;
   let role = requestedRole;
@@ -1054,12 +1081,16 @@ app.post('/atlas-api/auth/register', authLimit, registerLimit, asyncRoute(async 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    if (!await consumeRegistrationCode(client,email,verificationCode,SESSION_SECRET)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Código inválido ou expirado.' });
+    }
     if (inviteToken) {
       invitation = await lockInvitationByToken(client, atlasInviteHash(inviteToken));
       role = 'student';
     }
     await client.query(
-      'INSERT INTO atlas_users (id, name, email, role, password_hash) VALUES ($1, $2, $3, $4, $5)',
+      'INSERT INTO atlas_users (id, name, email, role, password_hash, email_verified_at) VALUES ($1, $2, $3, $4, $5, NOW())',
       [userId, name, email, role, passwordHash]
     );
 
@@ -1083,7 +1114,7 @@ app.post('/atlas-api/auth/register', authLimit, registerLimit, asyncRoute(async 
 
   const token = await atlasCreateSession(userId, role);
   res.status(201).json({
-    token,
+    token:issueSession(res,token),
     user: { id: userId, name, email, role, profiles: [role] },
     invitationAccepted: Boolean(invitation),
   });
@@ -1092,31 +1123,65 @@ app.post('/atlas-api/auth/register', authLimit, registerLimit, asyncRoute(async 
 app.post('/atlas-api/auth/login', authLimit, asyncRoute(async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
+  if (email.length > 254 || password.length > 128) return res.status(401).json({ error: 'E-mail ou senha incorretos.' });
+  if (!await authBudget(pool, 'login:'+email, 15, 900)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde antes de tentar novamente.' });
   if (!checkLoginBlock(req, res, email || 'missing-email')) return;
   const { rows } = await pool.query(
-    'SELECT id, name, email, role, password_hash FROM atlas_users WHERE email = $1',
+    'SELECT id, name, email, role, password_hash, google_sub, mfa_secret FROM atlas_users WHERE email = $1',
     [email]
   );
 
   const user = rows[0];
-  if (!user || !(await verifyPassword(password, user.password_hash))) {
+  const valid = await verifyPassword(password, user?.password_hash || 'scrypt$00000000000000000000000000000000$' + '0'.repeat(128));
+  if (!user || user.google_sub || !valid) {
     recordLoginFailure(req, email || 'missing-email');
     return res.status(401).json({ error: 'E-mail ou senha incorretos.' });
   }
 
   clearLoginFailures(req, email);
-  const token = crypto.randomBytes(32).toString('hex');
-  const tokenHash = atlasTokenHash(token);
-  await pool.query(
-    `INSERT INTO atlas_sessions (id, user_id, token_hash, active_role, expires_at)
-     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '7 days')`,
-    [crypto.randomUUID(), user.id, tokenHash, user.role]
-  );
+  const token=crypto.randomBytes(32).toString('hex');
+  // Lock against concurrent password reset so old credentials cannot mint a fresh session.
+  const issued=await inTransaction(pool,async client=>{
+    const {rows}=await client.query('SELECT id,password_hash,google_sub,mfa_secret,mfa_last_step FROM atlas_users WHERE id=$1 FOR UPDATE',[user.id]);
+    if(!rows[0]||rows[0].google_sub||rows[0].password_hash!==user.password_hash)return 'invalid';
+    const factor=await verifyLoginFactor(client,rows[0],req.body?.mfaCode,SESSION_SECRET);
+    if(factor!=='ok')return factor;
+    await client.query(`INSERT INTO atlas_sessions(id,user_id,token_hash,active_role,expires_at,auth_method)
+      VALUES($1,$2,$3,$4,NOW()+INTERVAL '12 hours','password')`,[crypto.randomUUID(),user.id,atlasTokenHash(token),user.role]);
+    return 'ok';
+  });
+  if(issued==='required')return res.json({mfaRequired:true});
+  if(issued!=='ok')return res.status(401).json({error:'Credenciais ou código incorretos.'});
 
   res.json({
-    token,
+    token:issueSession(res,token),
     user: { id: user.id, name: user.name, email: user.email, role: user.role },
   });
+}));
+
+app.post('/atlas-api/auth/password-reset', authLimit, asyncRoute(async (req,res) => {
+  const email=String(req.body?.email||'').trim().toLowerCase();
+  const code=String(req.body?.verificationCode||'').trim();
+  const password=String(req.body?.password||'');
+  if (email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({error:'E-mail inválido.'});
+  if (!code) {
+    if(!emailConfigured())return res.status(503).json({error:'Recuperação por e-mail indisponível.'});
+    const {rowCount}=await pool.query('SELECT 1 FROM atlas_users WHERE email=$1 AND google_sub IS NULL',[email]);
+    if(rowCount) await sendRegistrationCode(pool,email,SESSION_SECRET,process.env,undefined,'reset');
+    return res.status(202).json({verificationRequired:true,message:'Se houver uma conta elegível, enviaremos um código.'});
+  }
+  if(password.length<8||password.length>128) return res.status(400).json({error:'Senha deve ter de 8 a 128 caracteres.'});
+  if(!await authBudget(pool,'reset-code:'+email,8,900))return res.status(429).json({error:'Muitas tentativas.'});
+  const hash=await hashPassword(password);
+  const changed=await inTransaction(pool,async client=>{
+    const {rows}=await client.query('SELECT id FROM atlas_users WHERE email=$1 AND google_sub IS NULL FOR UPDATE',[email]);
+    if(!rows[0]||!await consumeRegistrationCode(client,email,code,SESSION_SECRET,'reset'))return false;
+    await client.query('UPDATE atlas_users SET password_hash=$2,email_verified_at=NOW() WHERE id=$1',[rows[0].id,hash]);
+    await client.query('DELETE FROM atlas_sessions WHERE user_id=$1',[rows[0].id]);
+    return true;
+  });
+  if(!changed)return res.status(400).json({error:'Código inválido ou expirado.'});
+  res.json({ok:true});
 }));
 
 app.post('/atlas-api/auth/demo-login', asyncRoute(async (req, res) => {
@@ -1135,11 +1200,18 @@ app.post('/atlas-api/auth/demo-login', asyncRoute(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'Usuário de demonstração não encontrado.' });
 
   const token = await atlasCreateSession(user.id, role);
-  res.json({ token, user: { ...user, profiles: [role] } });
+  res.json({ token:issueSession(res,token), user: { ...user, profiles: [role] } });
 }));
 
 app.post('/atlas-api/auth/logout', atlasRequireAuth, asyncRoute(async (req, res) => {
   await pool.query('DELETE FROM atlas_sessions WHERE token_hash = $1', [req.atlasTokenHash]);
+  clearSessionCookie(res);
+  res.json({ ok: true });
+}));
+
+app.post('/atlas-api/auth/logout-all', atlasRequireAuth, asyncRoute(async (req, res) => {
+  await pool.query('DELETE FROM atlas_sessions WHERE user_id = $1', [req.atlasUser.id]);
+  clearSessionCookie(res);
   res.json({ ok: true });
 }));
 
@@ -1764,7 +1836,7 @@ app.post('/atlas-demo/invite', asyncRoute(async (_req, res) => {
     }
     atlasDemoRedirect(res, 'trainer', 'Convite enviado. Agora entre como Aluno Atlas para aceitar.');
   } catch (error) {
-    console.error('Atlas demo invite:', error);
+    safeLog('demo.invite', error);
     atlasDemoRedirect(res, 'trainer', '', 'Não foi possível enviar o convite.');
   }
 }));
@@ -1788,7 +1860,7 @@ app.post('/atlas-demo/accept', asyncRoute(async (_req, res) => {
     });
     atlasDemoRedirect(res, 'student', 'Convite aceito. Agora informe sua disponibilidade.');
   } catch (error) {
-    console.error('Atlas demo accept:', error);
+    safeLog('demo.accept', error);
     atlasDemoRedirect(res, 'student', '', 'Não foi possível aceitar o convite.');
   }
 }));
@@ -1825,7 +1897,7 @@ app.post('/atlas-demo/availability', asyncRoute(async (req, res) => {
 
     atlasDemoRedirect(res, 'student', 'Disponibilidade salva. Agora volte ao Professor Atlas.');
   } catch (error) {
-    console.error('Atlas demo availability:', error);
+    safeLog('demo.availability', error);
     atlasDemoRedirect(res, 'student', '', 'Não foi possível salvar a disponibilidade.');
   }
 }));
@@ -1880,7 +1952,7 @@ app.post('/atlas-demo/prescribe', asyncRoute(async (_req, res) => {
 
     atlasDemoRedirect(res, 'trainer', 'Treino prescrito. Entre como Aluno Atlas para executar.');
   } catch (error) {
-    console.error('Atlas demo prescribe:', error);
+    safeLog('demo.prescribe', error);
     atlasDemoRedirect(res, 'trainer', '', 'Não foi possível prescrever o treino.');
   }
 }));
@@ -1910,7 +1982,7 @@ app.post('/atlas-demo/start', asyncRoute(async (_req, res) => {
     }
     atlasDemoRedirect(res, 'student', 'Treino iniciado. Agora registre as séries e conclua.');
   } catch (error) {
-    console.error('Atlas demo start:', error);
+    safeLog('demo.start', error);
     atlasDemoRedirect(res, 'student', '', 'Não foi possível iniciar o treino.');
   }
 }));
@@ -1966,7 +2038,7 @@ app.post('/atlas-demo/complete', asyncRoute(async (_req, res) => {
 
     atlasDemoRedirect(res, 'student', 'Treino concluído e séries registradas no PostgreSQL.');
   } catch (error) {
-    console.error('Atlas demo complete:', error);
+    safeLog('demo.complete', error);
     atlasDemoRedirect(res, 'student', '', 'Não foi possível concluir o treino.');
   }
 }));
@@ -1984,7 +2056,7 @@ app.post('/atlas-demo/reset', asyncRoute(async (_req, res) => {
     `);
     atlasDemoRedirect(res, 'trainer', 'Demonstração reiniciada.');
   } catch (error) {
-    console.error('Atlas demo reset:', error);
+    safeLog('demo.reset', error);
     atlasDemoRedirect(res, 'trainer', '', 'Não foi possível reiniciar a demonstração.');
   }
 }));
@@ -1994,22 +2066,15 @@ app.get('*', (_req, res) => {
 });
 
 app.use((error, _req, res, _next) => {
-  if (error?.atlasSafeError && [400, 403, 404, 409, 410, 429].includes(error.statusCode)) {
+  if (error?.atlasSafeError && [400, 403, 404, 409, 410, 429, 503].includes(error.statusCode)) {
     return res.status(error.statusCode).json({ error: error.message });
   }
-  console.error(error);
-  const isUserError = error instanceof Error && /inválid|obrigat|longo|Dia deve|Mês inválido|senha|usuário/i.test(error.message);
+  safeLog('request.error', error);
+  if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'Requisição muito grande.' });
+  if (error?.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido.' });
+  const isUserError = error instanceof Error && !error.code && !error.type && /inválid|obrigat|longo|Dia deve|Mês inválido|senha|usuário/i.test(error.message);
   res.status(isUserError ? 400 : 500).json({ error: isUserError ? error.message : 'Erro interno do servidor.' });
 });
-
-const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`ControlFinance rodando na porta ${PORT}`);
-});
-
-server.headersTimeout = 20_000;
-server.requestTimeout = 120_000;
-server.keepAliveTimeout = 5_000;
-server.maxHeadersCount = 100;
 
 (async () => {
   try {
@@ -2018,8 +2083,19 @@ server.maxHeadersCount = 100;
     await ensureAtlasExtraSchema(pool);
     await ensureAtlasImprovementsSchema(pool);
     await ensureGoogleAuthSchema(pool);
+    await ensureEmailVerificationSchema(pool);
+    await ensureMfaSchema(pool);
+    await verifyProgressRls(pool);
+    setInterval(() => pool.query('DELETE FROM atlas_auth_rate WHERE expires_at<NOW()').catch(error=>safeLog('rate.cleanup',error)), 600000).unref();
     console.log('Schemas ControlFinance/Atlas verificados.');
+    const server = app.listen(PORT, '0.0.0.0');
+    server.headersTimeout = 20_000;
+    server.requestTimeout = 120_000;
+    server.keepAliveTimeout = 5_000;
+    server.maxHeadersCount = 100;
   } catch (error) {
-    console.error('Falha ao verificar schemas:', error);
+    safeLog('schema.startup', error);
+    await pool.end();
+    process.exitCode = 1;
   }
 })();

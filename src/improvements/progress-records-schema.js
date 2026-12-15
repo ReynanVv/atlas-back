@@ -13,6 +13,8 @@ export async function ensureProgressRecordsSchema(pool){
       kind TEXT NOT NULL CHECK(kind IN ('photo','video')), mime TEXT NOT NULL,
       content BYTEA NOT NULL, PRIMARY KEY(assessment_id,kind)
     );
+    ALTER TABLE atlas_progress_media ADD COLUMN IF NOT EXISTS object_key TEXT;
+    ALTER TABLE atlas_progress_media ADD COLUMN IF NOT EXISTS object_bytes INTEGER;
     CREATE TABLE IF NOT EXISTS atlas_progress_goals (
       id UUID PRIMARY KEY, student_id UUID NOT NULL REFERENCES atlas_users(id) ON DELETE CASCADE,
       created_by UUID NOT NULL REFERENCES atlas_users(id) ON DELETE CASCADE,

@@ -11,27 +11,25 @@ export async function loadWorkoutPayload(pool, workout) {
     [workout.id]
   )
 
+  const {rows: exerciseRows}=await pool.query(
+    `SELECT prescription_id AS "prescriptionId",id,exercise_id AS "exerciseId",name,sets,reps,
+       suggested_weight::float8 AS "suggestedWeight",rest_seconds AS "restSeconds",notes,video_url AS "videoUrl",position
+     FROM atlas_workout_exercises WHERE workout_id=$1 ORDER BY position`,[workout.id])
+  const {rows: sessionRows}=await pool.query(
+    `SELECT DISTINCT ON (prescription_id) id,prescription_id AS "prescriptionId",
+      started_at AS "startedAt",completed_at AS "completedAt",notes
+      FROM atlas_workout_sessions WHERE workout_id=$1 AND student_id=$2
+      ORDER BY prescription_id,started_at DESC,id DESC`,[workout.id,workout.student_id])
+  const grouped=new Map()
+  for(const {prescriptionId,...exercise} of exerciseRows){
+    if(!grouped.has(prescriptionId))grouped.set(prescriptionId,[])
+    grouped.get(prescriptionId).push(exercise)
+  }
+  const latestByPrescription=new Map(sessionRows.map(row=>[row.prescriptionId,row]))
   const result = []
   for (const prescription of prescriptions) {
-    const { rows: exercises } = await pool.query(
-      `SELECT id, exercise_id AS "exerciseId", name, sets, reps,
-              suggested_weight::float8 AS "suggestedWeight",
-              rest_seconds AS "restSeconds", notes, video_url AS "videoUrl", position
-       FROM atlas_workout_exercises
-       WHERE workout_id = $1 AND prescription_id = $2
-       ORDER BY position`,
-      [workout.id, prescription.id]
-    )
-    const { rows: sessions } = await pool.query(
-      `SELECT id, prescription_id AS "prescriptionId",
-              started_at AS "startedAt", completed_at AS "completedAt", notes
-       FROM atlas_workout_sessions
-       WHERE workout_id = $1 AND student_id = $2 AND prescription_id = $3
-       ORDER BY started_at DESC
-       LIMIT 1`,
-      [workout.id, workout.student_id, prescription.id]
-    )
-    const latestSession = sessions[0] || null
+    const exercises=grouped.get(prescription.id)||[]
+    const latestSession=latestByPrescription.get(prescription.id)||null
     result.push({
       ...prescription,
       scheduledDays: prescription.scheduledDays || [],
